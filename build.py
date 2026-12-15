@@ -16,7 +16,7 @@ def build(private):
         glyphs+='<div><div class="glyph">'+cells+'</div>'+caption+'</div>'
     intro=read(SRC/'first.html').replace('@@DIGITS@@',glyphs)
     has_history=private and (ROOT/'research'/'개인복기.html').is_file()
-    args={'PRIVATE':'<p class="privateLinks"><a href="#past">시연 순서와 모의 검토</a> &nbsp; <a href="#history">회고 101건 검색</a></p>' if has_history else '', 'INTRO':intro,'RESEARCH':read(ROOT/'research'/'개인복기.html') if has_history else '','CSS' :read(SRC/'web.css'),'SCRIPT':js,'TEAM':'<strong class="nowrap">t1-RS-4</strong>에 4명이 배정됐습니다.' if private else '자리를 찾기 어려우면 운영 데스크에 배정 코드를 보여 주세요.','FRAG':'#t1-RS-4' if private else '', 'PAYLOAD':content}
+    args={'PRIVATE':'<p class="privateLinks"><a href="#past">VR 제출 초안과 모의 검토</a> &nbsp; <a href="#history">회고 101건 검색</a></p>' if has_history else '', 'INTRO':intro,'RESEARCH':read(ROOT/'research'/'개인복기.html') if has_history else '','CSS' :read(SRC/'web.css'),'SCRIPT':js,'TEAM':'<strong class="nowrap">t1-RS-4</strong>에 4명이 배정됐습니다.' if private else '자리를 찾기 어려우면 운영 데스크에 배정 코드를 보여 주세요.','FRAG':'#t1-RS-4' if private else '', 'PAYLOAD':content}
     html=re.sub('@@([A-Z]+)@@',lambda m:args[m[1]],read(SRC/'page.html'))
     assert '@@' not in html and '</script' not in js.lower()
     target=ROOT.parent/'reports'/'2026-12-15_BOLD_SEOUL_T1.html' if private else KIT/'현장도구.html'

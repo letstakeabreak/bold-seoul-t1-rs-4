@@ -119,7 +119,7 @@ export function createArm(canvas, tip, joints) {
       height = canvas.clientHeight;
       renderer.setSize(width, height, false);
     }
-    for (let i = 0; i < 6; i++) pivots[i].quaternion.setFromAxisAngle(axes[i], values[i]);
+    for (let i = 0; i < 6; i++) pivots[i].quaternion.setFromAxisAngle(axes[i], values[i] + (joints[i].offset || 0));
     const opening = THREE.MathUtils.clamp((values[6] - grip.closedRad) / (grip.openRad - grip.closedRad), 0, 1);
     fingers.forEach((finger, i) => {
       finger.quaternion.setFromAxisAngle(axes[6], (i ? -1 : 1) * opening * .52);
