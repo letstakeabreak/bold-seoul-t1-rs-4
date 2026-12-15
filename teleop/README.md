@@ -1,3 +1,22 @@
+# Team hub mode
+
+Activate: `source ~/dream-env/bin/activate`.
+From the teleop folder:
+```sh
+python -u server.py --https --hub ws://172.16.71.53:8800/ws
+adb reverse tcp:8000 tcp:8000
+```
+Open https://localhost:8000 on Quest via USB, accept the certificate warning,
+then Start AR. Wi-Fi: open the HTTPS LAN URL printed by the server.
+Only clutch after the hub owner confirms robot readiness with a physical e-stop.
+Thumbstick/side grip toggles clutch; trigger toggles gripper; A toggles episode
+recording; B sends stop and releases clutch. Start with --pos-scale 0.5 --rot-mode none.
+
+Handshake: send {"channel":"teleop"}, receive {"type":"ready","channel":"teleop"}.
+The live hub replies {"type":"ok","channel":"teleop"}; these replies have no sequence
+or robot state. Console reply shows the latest response type; full responses are
+logged as hub_rx. Frame and sample JSON are in PROTOCOL.md.
+
 # Quest trajectory sender
 
 Activate the environment: `source ~/dream-env/bin/activate`.

@@ -217,6 +217,7 @@ class HubLink:
         self.sent = 0
         self.received = 0
         self.last_rx = None
+        self.rx_status = "-"
 
     def push(self, sample, events):
         self.latest = sample
@@ -292,9 +293,17 @@ class HubLink:
 
     def _log_rx(self, raw):
         self.received += 1
+        try:
+            parsed = json.loads(raw)
+        except (ValueError, TypeError):
+            parsed = None
+        if isinstance(parsed, dict):
+            self.rx_status = str(parsed.get("type", parsed.get("status", "json")))[:80]
+            if parsed.get("error") or self.rx_status == "error":
+                print(f"[hub] error: {str(parsed)[:300]}")
         self.last_rx = raw if isinstance(raw, str) else repr(raw)
         if self.log is not None:
-            self.log.write(json.dumps({"type": "hub_rx", "t_server": time.time(), "raw": self.last_rx[:2000]}) + "\n")
+            self.log.write(json.dumps({"type": "hub_rx", "t_server": time.time(), "raw": self.last_rx}) + "\n")
 
 
 HUB: HubLink | None = None
@@ -312,7 +321,7 @@ def robot_status():
         m = HUB.latest or {}
         rec = " REC" if m.get("recording") else ""
         return (f" | hub: {'CLUTCH#' + str(m.get('clutch_id')) if m.get('clutch') else 'idle'} grip={m.get('grip')}"
-                f"{rec} sent={HUB.sent} rx={HUB.received}")
+                f"{rec} sent={HUB.sent} rx={HUB.received} reply={HUB.rx_status}")
     if ROBOT is None:
         return ""
     if not ROBOT.connected:
