@@ -1,0 +1,170 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Quest Teleop</title>
+<style>
+  body { font-family: system-ui, sans-serif; background: #111; color: #eee; margin: 0; padding: 24px; }
+  h1 { font-size: 22px; margin: 0 0 12px; }
+  button { font-size: 22px; padding: 16px 28px; margin: 8px 8px 8px 0; border-radius: 10px; border: 0; background: #3a7bfd; color: #fff; }
+  button:disabled { background: #555; }
+  #status { font-family: ui-monospace, monospace; white-space: pre; font-size: 15px; margin-top: 16px; line-height: 1.4; }
+  .ok { color: #6f6; } .bad { color: #f66; }
+</style>
+</head>
+<body>
+<h1>Quest Teleop</h1>
+<div>
+  <button id="ar" disabled>Start AR (passthrough)</button>
+  <button id="vr" disabled>Start VR</button>
+</div>
+<div id="status">loading...</div>
+
+<script>
+// Streams controller poses and buttons to the Mac over a WebSocket.
+// Frame: WebXR 'local-floor' (right-handed, +y up, -z forward from where the session started, metres).
+const statusEl = document.getElementById('status');
+const lines = { ws: 'ws: connecting', xr: 'xr: idle', rate: '', right: '', left: '' };
+const render = () => { statusEl.textContent = Object.values(lines).filter(Boolean).join('\n'); };
+
+let ws = null;
+function connect() {
+  ws = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/ws`);
+  ws.onopen = () => { lines.ws = 'ws: connected'; render(); };
+  ws.onclose = () => { lines.ws = 'ws: disconnected, retrying'; render(); setTimeout(connect, 1000); };
+  ws.onerror = () => {};
+}
+connect();
+
+const round = (v, n = 4) => Math.round(v * 10 ** n) / 10 ** n;
+
+function readController(source, frame, refSpace) {
+  const space = source.gripSpace || source.targetRaySpace;
+  const pose = space ? frame.getPose(space, refSpace) : null;
+  const gp = source.gamepad;
+  const btn = i => (gp && gp.buttons[i]) ? round(gp.buttons[i].value, 3) : 0;
+  const pressed = i => !!(gp && gp.buttons[i] && gp.buttons[i].pressed);
+  return {
+    input: 'controller',
+    tracked: !!pose && !pose.emulatedPosition,
+    pos: pose ? [round(pose.transform.position.x), round(pose.transform.position.y), round(pose.transform.position.z)] : null,
+    // quaternion x, y, z, w
+    quat: pose ? [round(pose.transform.orientation.x), round(pose.transform.orientation.y),
+                  round(pose.transform.orientation.z), round(pose.transform.orientation.w)] : null,
+    trigger: btn(0),
+    grip: btn(1),
+    thumbstick: gp && gp.axes.length >= 4 ? [round(gp.axes[2], 3), round(gp.axes[3], 3)] : [0, 0],
+    a: pressed(4),   // A on right, X on left
+    b: pressed(5),   // B on right, Y on left
+    stick_click: pressed(3),
+    // raw indices for debugging: which gamepad buttons are pressed / touched right now
+    pressed_ids: gp ? gp.buttons.flatMap((b, i) => b.pressed ? [i] : []) : [],
+    touched_ids: gp ? gp.buttons.flatMap((b, i) => b.touched ? [i] : []) : [],
+  };
+}
+
+// Hand tracking (no controllers): the same message fields as a controller, from finger joints.
+//   pos/quat : wrist joint (stable while the fingers pinch)
+//   trigger  : thumb-index pinch, 0 open .. 1 closed   -> gripper
+//   grip     : middle/ring/pinky curl, 0 open .. 1 fist -> clutch
+const PINCH_OPEN_M = 0.08, PINCH_CLOSED_M = 0.015;
+const CURL_OPEN_RATIO = 1.9, CURL_FIST_RATIO = 1.1;
+const clamp01 = v => Math.min(1, Math.max(0, v));
+const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z);
+
+function readHand(source, frame, refSpace) {
+  const joint = name => {
+    const space = source.hand.get(name);
+    const pose = space ? frame.getJointPose(space, refSpace) : null;
+    return pose ? pose.transform : null;
+  };
+  const wrist = joint('wrist');
+  const thumb = joint('thumb-tip'), index = joint('index-finger-tip');
+  const knuckle = joint('middle-finger-phalanx-proximal');
+  const tips = ['middle-finger-tip', 'ring-finger-tip', 'pinky-finger-tip'].map(joint);
+  if (!wrist || !thumb || !index || !knuckle || tips.some(t => !t)) {
+    return { input: 'hand', tracked: false, pos: null, quat: null, trigger: 0, grip: 0,
+             thumbstick: [0, 0], a: false, b: false, stick_click: false };
+  }
+  const pinchM = dist(thumb.position, index.position);
+  const palm = dist(wrist.position, knuckle.position);
+  const curlRatio = tips.reduce((s, t) => s + dist(t.position, wrist.position), 0) / tips.length / palm;
+  if (!(palm > 0.02) || !Number.isFinite(curlRatio)) {
+    // joints reported but collapsed (hand not really tracked): treat as lost
+    return { input: 'hand', tracked: false, pos: null, quat: null, trigger: 0, grip: 0,
+             thumbstick: [0, 0], a: false, b: false, stick_click: false };
+  }
+  const p = wrist.position, q = wrist.orientation;
+  return {
+    input: 'hand',
+    tracked: true,
+    pos: [round(p.x), round(p.y), round(p.z)],
+    quat: [round(q.x), round(q.y), round(q.z), round(q.w)],
+    trigger: round(clamp01((PINCH_OPEN_M - pinchM) / (PINCH_OPEN_M - PINCH_CLOSED_M)), 3),
+    grip: round(clamp01((CURL_OPEN_RATIO - curlRatio) / (CURL_OPEN_RATIO - CURL_FIST_RATIO)), 3),
+    pinch_m: round(pinchM, 4),
+    curl_ratio: round(curlRatio, 3),
+    thumbstick: [0, 0], a: false, b: false, stick_click: false,
+  };
+}
+
+let session = null, sent = 0, lastRateT = performance.now();
+
+async function start(mode) {
+  if (session) return;
+  const gl = document.createElement('canvas').getContext('webgl', { xrCompatible: true, alpha: true });
+  session = await navigator.xr.requestSession(mode, {
+    requiredFeatures: ['local-floor'],
+    optionalFeatures: ['hand-tracking'],
+  });
+  await gl.makeXRCompatible();
+  session.updateRenderState({ baseLayer: new XRWebGLLayer(session, gl, { alpha: true }) });
+  const refSpace = await session.requestReferenceSpace('local-floor');
+  lines.xr = `xr: ${mode}`; render();
+  session.addEventListener('end', () => { session = null; lines.xr = 'xr: ended'; render(); });
+
+  const onFrame = (t, frame) => {
+    session.requestAnimationFrame(onFrame);
+    const layer = session.renderState.baseLayer;
+    gl.bindFramebuffer(gl.FRAMEBUFFER, layer.framebuffer);
+    gl.clearColor(0, 0, 0, 0);
+    gl.clear(gl.COLOR_BUFFER_BIT);
+
+    const msg = { type: 'pose', t_client: t, right: null, left: null };
+    const head = frame.getViewerPose(refSpace);
+    if (head) {
+      const p = head.transform.position, q = head.transform.orientation;
+      msg.head = { pos: [round(p.x), round(p.y), round(p.z)], quat: [round(q.x), round(q.y), round(q.z), round(q.w)] };
+    }
+    for (const source of session.inputSources) {
+      if (source.handedness === 'right' || source.handedness === 'left') {
+        msg[source.handedness] = source.hand
+          ? readHand(source, frame, refSpace)
+          : readController(source, frame, refSpace);
+      }
+    }
+    if (ws && ws.readyState === WebSocket.OPEN) { ws.send(JSON.stringify(msg)); sent++; }
+
+    const now = performance.now();
+    if (now - lastRateT > 1000) {
+      lines.rate = `send rate: ${sent} Hz`;
+      sent = 0; lastRateT = now; render();
+    }
+  };
+  session.requestAnimationFrame(onFrame);
+}
+
+(async () => {
+  if (!navigator.xr) { lines.xr = 'xr: WebXR not available (needs https or localhost)'; render(); return; }
+  const ar = await navigator.xr.isSessionSupported('immersive-ar');
+  const vr = await navigator.xr.isSessionSupported('immersive-vr');
+  document.getElementById('ar').disabled = !ar;
+  document.getElementById('vr').disabled = !vr;
+  document.getElementById('ar').onclick = () => start('immersive-ar').catch(e => { lines.xr = 'xr error: ' + e; render(); });
+  document.getElementById('vr').onclick = () => start('immersive-vr').catch(e => { lines.xr = 'xr error: ' + e; render(); });
+  lines.xr = `xr: ready (ar=${ar}, vr=${vr})`; render();
+})();
+</script>
+</body>
+</html>
