@@ -414,7 +414,7 @@ function route(){
  all('.panel').forEach(s=>s.hidden=s.id!==dest);$('pageTitle').textContent=titles[dest];
  all('#menu a').forEach(a=>{if(a.hash==='#'+dest)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current')});
  closeNav();refresh();
- if(hash==='rules')$('rules').scrollIntoView();else{window.scrollTo(0,0);if(hash)$('pageTitle').focus({preventScroll:true})}
+ if((hash==='past'||hash==='history')&&$(hash)){if(hash==='history')$(hash).open=true;$(hash).scrollIntoView()}else if(hash==='rules')$('rules').scrollIntoView();else{window.scrollTo(0,0);if(hash)$('pageTitle').focus({preventScroll:true})}
 }
 function jumpTo(dest,id){
  if(current!==dest){location.hash=dest;return}
