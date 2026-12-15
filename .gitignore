@@ -8,3 +8,9 @@
 !kit/
 !kit/**
 .DS_Store
+!HANDOFF.md
+!twin/
+!twin/**
+twin/run.log
+twin/last_message.txt
+twin/node_modules/

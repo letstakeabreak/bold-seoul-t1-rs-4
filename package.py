@@ -5,11 +5,13 @@ import os, tempfile, unicodedata, re, subprocess, zipfile, json, hashlib
 root=Path(__file__).resolve().parent
 kit=root/'kit'
 out=root.parent/'reports'/'2026-12-15_BOLD_SEOUL_T1_팀용.zip'
-allowed=('먼저_읽기.txt','현장도구.html','현장_심사카드.txt','합류_첫20분.txt','제출폼_빈칸.txt','포스터.html','장면비교.html',
+allowed=('먼저_읽기.txt','현장도구.html','현장_심사카드.txt','합류_첫20분.txt','제출폼_빈칸.txt','포스터.html','장면비교.html','첫장면.html','마지막한칸.html','입력전환.html',
          'judge/모의심사.command','judge/judge.py','judge/rubric.json','judge/공식안내.txt','judge/사용법.md',
          'video/시연영상.command','video/demo.py','video/현장안내.md')
 stop=re.compile(r"dl_(?:live|test)_[\w-]{7,}|t1[-_ ]rs[-_ ]4|고기범|kogibeom|/Users/miro|/home/\w+/|https?://[^ ]+[?&](?:tk|pk|access_token|token|auth)=|(?:gh[pousr]_|sk-proj-|github_pat_)[\w-]{10,}|[\w.-]+@[\w.-]+\.[a-z]{2,}",re.I)
 def pack():
+ (root/'qa').mkdir(exist_ok=True)
+ out.parent.mkdir(parents=True,exist_ok=True)
  work=Path(tempfile.mkdtemp(prefix='bundle-',dir=root/'qa'))
  path=work/'team.zip'
  with zipfile.ZipFile(path,'w',compression=zipfile.ZIP_DEFLATED,compresslevel=8) as z:

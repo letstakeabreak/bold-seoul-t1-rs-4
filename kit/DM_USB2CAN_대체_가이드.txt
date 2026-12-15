@@ -1,0 +1,49 @@
+DM USB2CAN 대체 가이드 (공식 UTC-T01 가이드를 쓰지 못할 때)
+2026년 12월 15일 작성. 맥북에서 직접 확인한 것과 확인하지 못한 것을 나누어 적었습니다.
+
+1. 왜 이 문서가 필요한가
+공식 가이드는 검은 UTC-T01과 PCBUSB(PCAN) 방식을 전제로 합니다. 팀이 받은 어댑터는 사진 기준으로 뒷면에 "达妙科技 www.dmbot.cn", 앞면에 "DM Tools USB2CAN REV V3.0"이 적혀 있고 120R과 BOOT 스위치가 없습니다. 이 어댑터는 맥에서 XCAN-USB나 PCAN-USB가 아니라 일반 시리얼 장치(CDC Device, 제조사 HDSC, ID 0x2e88:0x4603)로 잡힙니다. 그래서 공식 가이드대로 조회하면 PCAN_ERROR_ILLHW가 납니다.
+
+2. 먼저 팔 종류를 정합니다
+모터 라벨이나 담당자 말로 RS(RobStride)인지 DM(Damiao)인지 확인합니다. 공식 자료(T1 안내)에는 "reBot RS, DM 대여"가 따로 적혀 있고, 우리 팀 배정 코드는 t1-RS-4입니다.
+
+3. DM 팔인 경우 (이 어댑터가 맞는 조합)
+확인된 것: motorbridge 0.6.1의 dm-serial 방식이 Damiao 전용으로 존재하고, Seeed 공식 강의 7장에 맥 기준 시리얼 포트(/dev/tty.usbmodem...)와 통신 속도 921600이 예시로 나옵니다.
+실제 시험 결과(2026-12-15): 아래 4번 명령으로 조회했을 때 "7 motor(s) found"가 나왔고 ID 1부터 7이 각각 한 번씩 잡혔습니다(esc_id 0x1부터 0x7, mst_id 0x11부터 0x17). 기본 모델값 4340 그대로였습니다. 이 시험은 읽기 전용이었고 토크 활성화, 이동, 설정 변경은 하지 않았습니다.
+확인하지 못한 것: 영점 보정과 실제 구동. 담당자와 따로 합니다.
+
+순서
+1) 전원을 끈 상태에서 어댑터의 CAN_H, CAN_L을 팔의 CAN 선에 잇습니다. 담당자가 전원을 켭니다.
+2) 새 터미널에서 환경을 켭니다(zshrc에 rebot 함수가 들어 있습니다).
+   rebot
+   앞에 timeout을 붙이지 않습니다. 맥 보호 기능이 라이브러리 경로를 지웁니다.
+3) 시리얼 포트 이름을 찾습니다. 이 맥에서는 /dev/cu.usbmodem00000000050C1로 잡혔습니다.
+   ls /dev/cu.usbmodem*
+4) 읽기 전용 조회를 합니다. 토크 활성화와 이동은 하지 않습니다.
+   motorbridge-cli scan --vendor damiao --transport dm-serial --serial-port /dev/cu.usbmodem00000000050C1 --serial-baud 921600 --start-id 1 --end-id 7 --timeout-ms 300
+5) 응답한 ID와 빠진 ID를 담당자에게 알립니다. 기본 모터 모델값은 4340이므로, 안 잡히면 모터 라벨의 모델 번호로 --model 값을 바꿔 다시 조회합니다(이 부분도 시험 전입니다).
+
+4. RS 팔인 경우
+확인된 것: motorbridge 소스에서 dm-serial과 dm-device는 Damiao 전용입니다. 이 어댑터로 RS 모터를 읽는 방법은 공식 자료와 motorbridge 문서에서 찾지 못했습니다.
+시도한 것: 같은 어댑터의 시리얼 포트로 mcu-serial 방식(제조사 무관한 UART-CAN 브리지)을 써서 RobStride ID 1에서 7을 조회했고 응답이 0개였습니다. 모터 전원과 배선 상태를 확인하지 못한 시험이라서, 불가능하다는 증거는 아닙니다.
+권장: 담당자에게 RS 팔용 검은 UTC-T01 교환을 요청하고, 받으면 공식 가이드 2단계부터 진행합니다.
+
+5. 공통 주의
+- 어댑터를 꽂거나 뺄 때는 팔 전원이 꺼진 상태에서 합니다.
+- 전원이 켜진 상태에서 XT30을 뽑지 않습니다.
+- 영점 보정과 실제 구동은 현장 담당자와 함께 합니다.
+- 어댑터의 ON 표시 DIP 스위치(종단 저항으로 추정)의 정확한 의미는 제조사 자료를 찾지 못해 확인하지 못했습니다. 담당자 안내를 따릅니다.
+- 0.5초 간격 초록 점멸의 의미도 제조사 자료를 찾지 못해 확인하지 못했습니다.
+
+참고 자료
+- Seeed reBot Physical AI 강의 7장: https://wiki.seeedstudio.com/robotics/rebot_physical_ai_course_chapter_7/
+- 공식 RS 연결 가이드: https://ralphthon.org/rs/rebot/guide
+
+6. 그리퍼(ID 7) 구동 확인 (2026-12-15 현장 시험, 사용자 눈 확인)
+- ID 7(모델 4310)이 그리퍼입니다. 위치 속도 모드(제어 모드 값 2)이므로 --mode pos-vel을 씁니다.
+- 닫힘 약 1.79 rad, 열림 약 0.0 rad. 열 때는 값을 줄이는 방향(자유 방향)이고, 1.97 rad를 넘는 방향은 끝점이라 토크가 7.8 N·m까지 올라가므로 가지 않습니다.
+- 모델은 ID별로 지정합니다: ID 1은 4340, ID 2와 3은 4340_v20, ID 4부터 7은 4310. 틀린 모델은 토크 계산을 어긋나게 합니다.
+- 예시(그리퍼 열기, 약 3초): rebot 으로 환경을 켠 뒤
+  motorbridge-cli run --vendor damiao --transport dm-serial --serial-port /dev/cu.usbmodem00000000050C1 --serial-baud 921600 --model 4310 --motor-id 7 --feedback-id 0x17 --ensure-mode 0 --mode enable --loop 3 --dt-ms 100
+  motorbridge-cli run (같은 옵션) --mode pos-vel --pos 0.0 --vlim 0.6 --loop 250 --dt-ms 20
+  끝나면 --mode disable 로 끕니다. 손과 물건을 그리퍼에서 치우고 실행합니다.

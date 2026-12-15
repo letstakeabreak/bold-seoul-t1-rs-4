@@ -315,6 +315,12 @@ window.addEventListener('message',e=>{
  }
 });
 let mediaType='poster';
+function openLive(k,fragment=''){
+ const direct=['kick','tile'].includes(k)&&payload.variant==='share'&&location.protocol==='http:'&&location.pathname.endsWith('/app');
+ const base=direct?new URL(k,location.href).href:URL.createObjectURL(new Blob([payload[k]],{type:'text/html;charset=utf-8'}));
+ const anchor=document.createElement('a');anchor.href=base+fragment;anchor.target='_blank';anchor.rel='noopener noreferrer';document.body.append(anchor);anchor.click();anchor.remove();
+ if(!direct)setTimeout(()=>URL.revokeObjectURL(base),120000);
+}
 function showTool(k){
  mediaType=k;if(k!=='scene')$('sceneFrame')?.contentWindow.postMessage({type:'bold-pause'},'*');
  all('[data-tool]').forEach(el=>el.setAttribute('aria-pressed',el.dataset.tool===k));
@@ -464,6 +470,10 @@ const actions={
  preview:()=>openText('제출 초안',formDraft(),'복사 전 공식 폼의 항목별 한도를 확인합니다. 이 창에서 편집한 내용은 원래 입력란을 바꾸지 않습니다.'),
  saveDraft:()=>{const t=formDraft();if(!publicFail(t))download('T1_제출메모_'+stamp()+'.txt',t)},
  dropPoster:()=>{forgetPoster();renderForm()},toPoster,
+ first:()=>$('firstChoice').scrollIntoView({block:'start'}),
+ showHandoff:()=>openLive('handoff'),handoffFile:()=>download('입력전환.html',payload.handoff,'text/html;charset=utf-8'),
+ showKick:()=>openLive('kick'),showTile:()=>openLive('tile'),showTest:()=>openLive('kick','#photo'),
+ kickFile:()=>download('첫장면.html',payload.kick,'text/html;charset=utf-8'),tileFile:()=>download('마지막한칸.html',payload.tile,'text/html;charset=utf-8'),
  posterFile:()=>download('포스터.html',payload.poster,'text/html;charset=utf-8'),
  sceneFile:()=>download('장면비교.html',payload.scene,'text/html;charset=utf-8'),
  cutMemo:()=>download('T1_촬영순서.txt',planText(cutPlan(),59)),

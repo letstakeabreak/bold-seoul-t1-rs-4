@@ -26,6 +26,8 @@
 <p id="nowBody">기존에 있던 부분과 오늘 직접 확인한 동작을 나눠 적습니다.</p>
 <a href="#record" class="button primary" id="next">첫 시도 기록하기</a>
 <button data-do="goJudge" class="flat quickJudge">모의 심사 시작하기</button>
+<button data-do="first" class="flat quickKick">첫 장면 고르기</button>
+<button data-do="showHandoff" class="flat quickProof">영상에서 입력 전환 짚기</button>
 </div><div class="arrival">
 <h2>GS타워 25층</h2>
 <p>역삼역 7번 출구, <strong>서울 강남구 논현로 508</strong>입니다.</p>
@@ -33,6 +35,7 @@
 <div class="links"><a href="https://naver.me/xExWhoWy">지도 열기</a><a href="https://ralphthon.org/physical/groups@@FRAG@@">팀 배정표</a><a href="https://ralphthon.org/physical/pack?track=T1">빌더팩</a></div>
 <hr><p><b>11시 30분부터 13시 30분까지</b><br>노트북을 직접 조작하려면 먼저 가재탈을 씁니다.</p>
 </div></div>
+@@INTRO@@
 <div class="pair gap">
 <div><h2>팀에 합류할 때</h2>
 <blockquote>시연 기록과 제출 준비를 도울게요. 지금 되는 걸 한 번 보여 주실 수 있을까요? 어디까지 가면 성공인지, 처음에 어디서 막혔는지만 알려 주세요.</blockquote>
@@ -71,6 +74,7 @@
 <a href="https://ralphthon.org/physical/submit">공식 제출 화면</a>
 <a href="https://ralphthon.org/physical/rotation">포스터 교대표</a>
 <a href="https://discord.com/channels/1485892805472551103/1581950589896757409">운영진 질문 채널</a></div></div></div>
+@@RESEARCH@@
 </section>
 <section id="record" class="panel" hidden>
 <p class="lead">첫 실패도 남깁니다. 같은 조건에서 반복한 시도만 한 묶음으로 봅니다.</p>
@@ -135,7 +139,7 @@
 <div class="gap"><h2>연습 기록</h2><div id="qaLog"></div><div class="buttons"><button data-do="qaSave" id="saveQA">문답 저장하기</button><a href="#practice" class="link">시간을 재며 연습하기</a></div></div>
 </section>
 <section id="media" class="panel" hidden>
-<div class="buttons" id="mediaMenu"><button data-tool="poster" aria-pressed="true">포스터 만들기</button><button data-tool="scene" aria-pressed="false">전후 사진 고르기</button><button data-tool="cut" aria-pressed="false">영상 준비</button></div>
+<div class="buttons" id="mediaMenu"><button data-tool="poster" aria-pressed="true">포스터 만들기</button><button data-tool="scene" aria-pressed="false">전후 사진 고르기</button><button data-tool="cut" aria-pressed="false">영상 준비</button><button data-do="showHandoff">입력 전환 검토</button></div>
 <p id="mediaTip" class="small">사진은 새로고침하면 사라집니다. 완성한 이미지는 따로 저장하세요.</p>
 <div id="posterArea"><div class="buttons"><button data-do="toPoster" class="flat">기록과 제출 문구 가져오기</button><button data-do="posterFile" class="flat">포스터 도구 따로 저장하기</button></div></div>
 <div id="sceneArea" hidden><button data-do="sceneFile" class="flat">장면 비교 도구 따로 저장하기</button></div>

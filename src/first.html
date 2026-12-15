@@ -1,0 +1,26 @@
+<div class="space" id="firstChoice">
+<h2>첫 동작은 사람이 했습니다. 그다음은요?</h2>
+<p>원격으로 조작하다가 다음 동작을 넘기는 팀이라면, 먼저 조종자의 양손과 로봇팔을 한 화면에 담습니다. 사람이 조작을 마친 뒤에도 대상이 어떻게 바뀌는지 끊지 않고 보여 줍니다. 실제 순서에 맞을 때만 이 질문을 씁니다.</p>
+<p>다음 명령을 누가 보냈는지는 같은 시도의 기록에서 확인합니다. 늦게 도착한 사람의 입력, 저장 경로 재생, 새 관측에 따른 모델 출력은 구분해서 설명합니다.</p>
+<div class="buttons"><button data-do="showHandoff" class="primary">한 영상에서 네 시점 찾기</button><button class="flat" data-do="handoffFile">입력 전환 도구 저장하기</button></div>
+</div>
+<div class="pair split kickoff" id="firstScene">
+<div>
+<h2>검은 조각 하나로 숫자가 바뀝니다</h2>
+<p>팀이 두 곳에 물체를 놓을 수 있다면 숫자 5를 보여 줍니다. 관객이 6과 9 중 하나를 말하면 진행자가 답을 화면에 남깁니다. 실행 전 한 번 바꿀 수도 있습니다.</p>
+<div class="digitDemo" role="img" aria-label="처음 숫자 5에 왼쪽 아래 한 칸을 채우면 6, 오른쪽 위 한 칸을 채우면 9가 됩니다.">@@DIGITS@@</div>
+<p class="small">파란 칸은 검은 조각을 놓을 자리입니다. 직접 그린 연출 예시입니다. 2026년 12월 15일에 두 도안을 대조했습니다.</p>
+<div class="buttons"><button data-do="showKick" class="primary">관객 선택과 도안 열기</button><button class="flat" data-do="kickFile">따로 저장하기</button></div></div>
+<div><h2>이미 되는 동작에 맞춥니다</h2>
+<p><b>한 곳만 된다면</b> 목표를 하나로 정해 둡니다. 하트나 별의 비어 있는 가운데를 채웁니다. 미는 동작만 되면 이미 완성한 그림 위의 흰 가림판을 밀어 결과를 공개합니다.</p>
+<div class="buttons"><button data-do="showTile">하트와 별 도안 열기</button><button class="flat" data-do="tileFile">따로 저장하기</button></div>
+<p><b>움직임이 불안정하면</b> 실패한 장면을 남깁니다. 입력 하나를 바꾸고 같은 각도에서 다시 촬영합니다. 계속 막히면 진단에서 확인된 차이와 아직 안 되는 동작을 구분합니다.</p>
+<p><b>첫인상이 궁금하면</b> 사진 한 장을 5초간 보여 줍니다. 가린 뒤 관객에게 무엇이 움직였고 누구의 어떤 일을 대신했는지 묻습니다.</p>
+<button data-do="showTest" class="flat">무음 5초 관찰 시작하기</button></div>
+</div>
+<details class="note"><summary>팀에 제안하는 말과 시연 중단 기준</summary>
+<p>“방금 되는 동작을 그대로 써도 될까요? 제가 종이와 촬영만 준비하겠습니다. 움직임이 끝나면 어떤 결과가 보이는지 한 번 여쭤보겠습니다.”</p>
+<p>팀의 원래 과제를 가리거나 검증하지 않은 위치와 소품이 필요하면 생략합니다. 현장 담당자가 허용한 범위에서만 진행합니다. 관객은 밖에서 말로 고르고 사람이 입력한 지점은 설명합니다. 성공 장면은 실물을 먼저 보여 줍니다.</p>
+<p>예정한 결과와 다르면 “고른 답은 그대로 두겠습니다. 실제로 보이는 결과는 여기까지입니다. 처음 시도와 한 가지만 바꾼 뒤를 같이 보시죠.”라고 설명합니다. 실제로 바꿔 본 경우에만 비교합니다.</p>
+<p class="small">위 내용을 공식 배점에 넣지 않습니다. 사람이 선택을 바꾸는 사례는 <a href="https://deepmind.google/models/gemini-robotics/">Gemini Robotics</a>, 원인을 짚고 다시 확인하는 사례는 <a href="https://robot-reflect.github.io/">REFLECT</a>의 안내 글에서 참고했습니다. 두 페이지는 2026년 12월 15일에 열었습니다. 이 팀에 같은 기술이 탑재됐다는 뜻은 아닙니다.</p>
+</details>
