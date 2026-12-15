@@ -9,7 +9,7 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
-import { makeArm, ik, topDown, tcpPose } from './kin.js';
+import { makeArm, ik, fk, tcpPose } from './kin.js';
 
 const $ = id => document.getElementById(id);
 const params = new URLSearchParams(location.search);
@@ -197,10 +197,122 @@ trailGeo.setDrawRange(0, 0);
 hud.add(new THREE.Line(trailGeo, new THREE.LineBasicMaterial({ color: 0xa78bfa, transparent: true, opacity: 0.85 })));
 let trailLen = 0;
 
+// ---------- obstacles + proximity haptics ----------
+// Obstacles come from obstacles.json (robot base frame, metres), re-read every second so a camera / depth
+// pipeline can just rewrite that file. Shapes: {"type":"plane","z":..} (horizontal), {"type":"sphere","c":[x,y,z],"r":..},
+// {"type":"box","c":[x,y,z],"h":[hx,hy,hz]} (axis-aligned, half sizes). Optional "name".
+const PROX = { warn: 0.10, near: 0.05, hit: 0.02 };   // metres
+const BODY_R = 0.025;                                    // gripper / wrist radius treated as a ball
+let obstacles = [{ type: 'plane', z: TABLE_Z, name: 'table' }];
+const obsGroup = new THREE.Group(); hud.add(obsGroup);
+const obsMeshes = [];
+function buildObstacles() {
+  obsGroup.clear(); obsMeshes.length = 0;
+  for (const o of obstacles) {
+    let m = null;
+    if (o.type === 'sphere') { m = new THREE.Mesh(new THREE.SphereGeometry(o.r, 24, 16), glow(GREEN, 0.18)); m.position.fromArray(o.c); }
+    else if (o.type === 'box') { m = new THREE.Mesh(new THREE.BoxGeometry(2 * o.h[0], 2 * o.h[1], 2 * o.h[2]), glow(GREEN, 0.18)); m.position.fromArray(o.c); }
+    if (m) {
+      const edges = new THREE.LineSegments(new THREE.EdgesGeometry(m.geometry), new THREE.LineBasicMaterial({ color: GREEN, transparent: true, opacity: 0.8 }));
+      m.add(edges); obsGroup.add(m);
+    }
+    obsMeshes.push(m);
+  }
+}
+buildObstacles();
+let obsSig = '';
+async function pollObstacles() {
+  try {
+    const r = await fetch('obstacles.json', { cache: 'no-store' });
+    if (r.ok) {
+      const txt = await r.text();
+      if (txt !== obsSig) {
+        obsSig = txt;
+        const j = JSON.parse(txt);
+        const list = Array.isArray(j) ? j : j.obstacles;
+        if (Array.isArray(list)) { obstacles = list; buildObstacles(); }
+      }
+    }
+  } catch (e) { /* keep the last good list */ }
+}
+pollObstacles(); setInterval(pollObstacles, 1000);
+
+function closest(o, p) {   // closest point on obstacle o to p, and signed distance
+  if (o.type === 'plane') return { q: [p[0], p[1], o.z], d: p[2] - o.z };
+  if (o.type === 'sphere') {
+    const v = [p[0] - o.c[0], p[1] - o.c[1], p[2] - o.c[2]], n = Math.hypot(...v) || 1e-9;
+    return { q: v.map((x, i) => o.c[i] + x * o.r / n), d: n - o.r };
+  }
+  if (o.type === 'box') {
+    const q = p.map((x, i) => Math.min(o.c[i] + o.h[i], Math.max(o.c[i] - o.h[i], x)));
+    const out = Math.hypot(p[0] - q[0], p[1] - q[1], p[2] - q[2]);
+    if (out > 0) return { q, d: out };
+    const inside = Math.min(...p.map((x, i) => o.h[i] - Math.abs(x - o.c[i])));
+    return { q: p, d: -inside };
+  }
+  return { q: p, d: Infinity };
+}
+
+// proximity visuals: line + distance label to the nearest obstacle, warning halo on the gripper
+const proxGeo = new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(), new THREE.Vector3()]);
+const proxLine = new THREE.Line(proxGeo, new THREE.LineBasicMaterial({ color: AMBER, transparent: true, opacity: 0.95 }));
+hud.add(proxLine);
+const proxLabel = label('', { size: 0.018 }); hud.add(proxLabel);
+const proxHalo = new THREE.Mesh(new THREE.SphereGeometry(1, 24, 16), glow(AMBER, 0.12)); hud.add(proxHalo);
+const proxSpot = arcMesh(0.02, 0.002, 2 * Math.PI, AMBER, 0.9); hud.add(proxSpot);
+let proxState = { d: Infinity, level: 0 }, lastBuzz = 0;
+
+function proximity(qq, extra) {
+  const { links, tcp } = fk(arm, qq);
+  const pts = [[tcp[12], tcp[13], tcp[14]], [links[5][12], links[5][13], links[5][14]], [links[4][12], links[4][13], links[4][14]]];
+  if (extra) pts.push(extra);
+  let best = { d: Infinity };
+  obstacles.forEach((o, k) => {
+    for (const p of pts) {
+      const c = closest(o, p), d = c.d - BODY_R;
+      if (d < best.d) best = { d, p, q: c.q, k };
+    }
+  });
+  return best;
+}
+function updateProximity(qq, engaged) {
+  const target = viz && viz.engaged ? viz.target.pos : null;
+  const b = proximity(qq, target);
+  const level = b.d < PROX.hit ? 3 : b.d < PROX.near ? 2 : b.d < PROX.warn ? 1 : 0;
+  proxState = { d: b.d, level, name: b.k !== undefined ? (obstacles[b.k].name || obstacles[b.k].type) : '' };
+  const col = [GREEN, AMBER, 0xfb923c, RED][level];
+  obsMeshes.forEach((m, k) => {
+    if (!m) return;
+    const near = k === b.k ? col : GREEN;
+    m.material.color.setHex(near); m.material.opacity = k === b.k && level ? 0.32 : 0.15;
+    m.children[0].material.color.setHex(near);
+  });
+  const show = level > 0;
+  proxLine.visible = proxLabel.visible = proxHalo.visible = proxSpot.visible = show;
+  if (show) {
+    proxGeo.attributes.position.setXYZ(0, ...b.p); proxGeo.attributes.position.setXYZ(1, ...b.q); proxGeo.attributes.position.needsUpdate = true;
+    proxLine.material.color.setHex(col);
+    proxLabel.position.set((b.p[0] + b.q[0]) / 2, (b.p[1] + b.q[1]) / 2, (b.p[2] + b.q[2]) / 2 + 0.03);
+    proxLabel.userData.set(`${proxState.name} ${Math.max(0, b.d * 100).toFixed(1)} cm`, '#' + col.toString(16).padStart(6, '0'));
+    proxHalo.position.fromArray(b.p); proxHalo.scale.setScalar(BODY_R + 0.015 + 0.01 * level);
+    proxHalo.material.color.setHex(col); proxHalo.material.opacity = 0.08 + 0.08 * level;
+    proxSpot.position.fromArray(b.q); proxSpot.material.color.setHex(col);
+    const ob = obstacles[b.k];
+    proxSpot.rotation.set(0, 0, 0);
+    if (ob && ob.type !== 'plane') proxSpot.lookAt(proxSpot.parent.localToWorld(new THREE.Vector3(...b.p)));
+  }
+  // haptics: only while following (clutch on); stronger and faster as the gap closes
+  const now = performance.now();
+  if (engaged && level > 0) {
+    const [period, strength, ms] = [[0, 0, 0], [260, 0.25, 30], [120, 0.6, 45], [60, 1.0, 60]][level];
+    if (now - lastBuzz >= period) { pulse('right', strength, ms); lastBuzz = now; }
+  }
+}
+
 // status beacons (billboard, right side of the robot)
 const beacons = new THREE.Group(); beacons.position.set(0.05, -0.3, 0.28); hud.add(beacons);
 const title = label('reBot B601-DM · SIM', { size: 0.02, color: '#7dd3fc' }); title.position.set(0, 0.1, 0); beacons.add(title);
-const BEACONS = ['LINK', 'CLUTCH', 'GRIP', 'ALIGN'].map((name, k) => {
+const BEACONS = ['LINK', 'CLUTCH', 'GRIP', 'ALIGN', 'NEAR'].map((name, k) => {
   const g = new THREE.Group(); g.position.set(0, 0.055 - k * 0.035, 0);   // billboard: layout in local x/y
   const orb = new THREE.Mesh(new THREE.SphereGeometry(0.008, 20, 14), glow(GREY, 0.95));
   orb.position.x = -0.075;
@@ -359,11 +471,14 @@ function update(dt) {
     trailGeo.setDrawRange(0, trailLen); trailGeo.attributes.position.needsUpdate = true;
   }
 
+  updateProximity(q, engaged);
+
   // beacons
   setBeacon(0, live ? GREEN : ws && ws.readyState === WebSocket.OPEN ? AMBER : RED, live ? `LINK ${viz.robot || 'ok'}`.slice(0, 18) : 'LINK —');
   setBeacon(1, engaged ? CYAN : GREY, engaged ? 'CLUTCH ON' : 'CLUTCH off');
   setBeacon(2, grip > 0.5 ? GREEN : AMBER, viz && viz.target.gripper == null ? 'GRIP —' : grip > 0.5 ? 'GRIP OPEN' : 'GRIP CLOSED');
   setBeacon(3, viz && viz.calibrated ? GREEN : AMBER, viz && viz.calibrated ? 'ALIGNED' : 'ALIGN: left X');
+  setBeacon(4, [GREEN, AMBER, 0xfb923c, RED][proxState.level], proxState.level ? `NEAR ${Math.max(0, proxState.d * 100).toFixed(0)}cm` : 'CLEAR');
   title.userData.set(ikErr > 0.005 ? `IK out of reach ${(ikErr * 1000).toFixed(0)} mm` : 'reBot B601-DM · SIM', ikErr > 0.005 ? '#fbbf24' : '#7dd3fc');
 }
 

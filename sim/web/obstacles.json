@@ -1,0 +1,8 @@
+{
+  "frame": "robot base: +x forward, +y left, +z up, metres",
+  "obstacles": [
+    { "type": "plane", "z": -0.045, "name": "table" },
+    { "type": "box", "c": [0.32, 0.18, 0.0], "h": [0.04, 0.04, 0.045], "name": "demo box" },
+    { "type": "sphere", "c": [0.30, -0.18, 0.04], "r": 0.04, "name": "demo ball" }
+  ]
+}
