@@ -38,6 +38,7 @@ python -u sim/serve.py --xr-port 8771 --certs teleop/certs        # 저장소 �
 | 빈도 | 30Hz 고정 (실측 29.2Hz). 이벤트는 즉시 전송하고 버리지 않음 |
 | 시연 구간 | A 버튼: `{"type":"episode","state":"start"}` / `{"type":"episode","state":"end"}` |
 | 정지 | B 버튼: `{"type":"stop"}` (클러치도 함께 끔) |
+| 이벤트 표시 | 허브 teleop 채널이 지금은 type `teleop`만 받으므로, 이벤트 직후 샘플에 `"event": "episode_start"`, `"episode_end"`, `"stop"`도 붙입니다. 단독 메시지도 그대로 보냅니다(F8 반영 후 정식 처리) |
 
 ## 버튼
 
@@ -74,7 +75,7 @@ python teleop/cut_episode.py LOG --by-clutch          # A 표시가 없을 때 �
 - [x] 실제 허브 접속, ready/ok 응답 수신
 - [x] 30Hz 전송, 클러치·그립·입력 구분·시간 필드
 - [x] episode start/end, stop 이벤트 (가짜 허브 테스트, end 표기 수정 후 실제 허브 미확인)
-- [ ] 허브 `/status`에서 teleop "수신 중" 확인 (허브 담당자)
+- [x] 허브 `/status`에서 teleop "수신 중" 확인 (13:47 직접 조회)
 - [ ] 실제 허브 로그에서 stop 수신 확인 (허브 담당자)
 - [ ] 시연 1회 JSONL 전달
 

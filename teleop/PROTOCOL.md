@@ -22,6 +22,7 @@
 | `clutch` | following on (THUMBSTICK click toggles); `clutch_id` increments on every clutch-on |
 | `grip` | gripper closure, `0` open .. `1` closed (TRIGGER toggles); `null` until the first press = leave the gripper as is |
 | `recording` | inside a demo episode (A toggles) |
+| `event` | only on the sample right after an event: `"episode_start"`, `"episode_end"` or `"stop"` (the hub's teleop channel accepts only type `teleop`; the standalone event messages are sent too) |
 | `t` | monotonic seconds on the teleop Mac (always increasing); `t_unix` wall clock for reference |
 | `seq` | message counter across all message types |
 

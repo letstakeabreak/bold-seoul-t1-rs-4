@@ -31,12 +31,19 @@ def hub_messages(path):
 
 def by_markers(msgs):
     out, cur = [], None
+    # markers: standalone {"type":"episode"} events, or the "event" tag on teleop samples (what the hub keeps)
     for m in msgs:
-        if m.get("type") == "episode" and m.get("state") == "start":
+        start = m.get("type") == "episode" and m.get("state") == "start"
+        end = m.get("type") == "episode" and m.get("state") in ("end", "stop")   # "stop" = logs before the fix
+        if m.get("event") == "episode_start" and cur is None:
+            start = True
+        if m.get("event") == "episode_end" and cur is not None:
+            end = True
+        if start and cur is None:
             cur = [m]
         elif cur is not None:
             cur.append(m)
-            if m.get("type") == "episode" and m.get("state") in ("end", "stop"):   # "stop" = logs before the fix
+            if end:
                 out.append(cur)
                 cur = None
     return out

@@ -158,7 +158,10 @@ class RobotLink:
                             while self.urgent:
                                 await self._send(ws, self.urgent.pop(0))
                             if self.latest is not None:
-                                await self._send(ws, self.latest)
+                                if self.tags:
+                                    await self._send(ws, {**self.latest, "event": self.tags.pop(0)})
+                                else:
+                                    await self._send(ws, self.latest)
                                 self.dirty = False
                             await asyncio.sleep(self.period)
                     finally:
@@ -209,6 +212,7 @@ class HubLink:
         self.url, self.period = url, 1.0 / rate_hz
         self.latest = None
         self.events = []
+        self.tags = []   # event names to attach to the next teleop samples
         self.seq = 0
         self.connected = False
         self.ready = False
@@ -222,6 +226,10 @@ class HubLink:
     def push(self, sample, events):
         self.latest = sample
         self.events.extend(events)
+        # The hub's teleop channel currently accepts only type "teleop", so also tag the next sample with the
+        # event (e.g. "episode_start", "episode_end", "stop"); the standalone event messages are still sent.
+        for ev in events:
+            self.tags.append(f"episode_{ev['state']}" if ev["type"] == "episode" else ev["type"])
 
     def release(self):
         """Following off (used on connect and by the watchdog) so the arm can never jump."""
@@ -251,7 +259,10 @@ class HubLink:
                             while self.events:
                                 await self._send(ws, self.events.pop(0))
                             if self.latest is not None:
-                                await self._send(ws, self.latest)
+                                if self.tags:
+                                    await self._send(ws, {**self.latest, "event": self.tags.pop(0)})
+                                else:
+                                    await self._send(ws, self.latest)
                             await asyncio.sleep(self.period)
                     finally:
                         reader.cancel()
