@@ -44,3 +44,4 @@ specs/last_*.txt
 quest/ref/
 !TEAM_HANDOFF.md
 !TEAM_CHAT_PROTOCOL.md
+!ROBOT_BASE_POSE_AND_DREAM_BACKUP.md
