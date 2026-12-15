@@ -260,7 +260,7 @@ async function start(mode) {
     const now = performance.now();
     if (now - lastRateT > 1000) {
       lines.rate = `send rate: ${sent} Hz` + (viz ? ` | following: ${viz.engaged ? 'ON' : 'off'} | robot: ${viz.robot}` +
-        ` | overlay: ${viz.calibrated ? 'calibrated' : 'default (press A at the gripper tip)'}` : '');
+        ` | overlay: ${viz.calibrated ? 'calibrated' : 'default (left X at the gripper tip)'}` : '');
       sent = 0; lastRateT = now; render();
     }
   };

@@ -1,5 +1,35 @@
 # Teleop → Robot protocol (single arm, B601-DM)
 
+## Hub mode (current): `server.py --hub ws://172.16.71.53:8800/ws`
+
+1. Connect, send `{"channel":"teleop"}`, wait for a message containing `ready`, then send one JSON object per message (each < 64 KB, ~300 B in practice).
+2. Frame: Quest local-floor origin (floor point under the headset at session start), **+x forward** (direction faced at start), **+y left**, **+z up**, metres; quaternion `xyzw`. `pos`/`quat` are the **absolute** controller pose in that frame; `dpos`/`drot` are **relative to the clutch-on instant** (zero while the clutch is off). `drot` is a rotation vector (rad), yaw-only by default.
+3. Rate: **30 Hz** `teleop` samples; events are sent immediately and never dropped.
+
+```json
+{"type":"teleop","input":"controller","tracked":true,"pos":[0.1938,-0.1117,0.5012],"quat":[-0.4097,-0.4065,0.3049,0.7576],
+ "clutch":true,"clutch_id":1,"dpos":[0.0528,0.0265,-0.1223],"drot":[0.0,0.0,0.193],"grip":0.0,"recording":true,
+ "seq":301,"t":11.9168,"t_unix":1797305755.62}
+{"type":"episode","state":"start","seq":121,"t":4.75,"t_unix":1797305748.45}
+{"type":"episode","state":"stop","seq":380,"t":15.2,"t_unix":1797305758.9}
+{"type":"stop","seq":404,"t":16.01,"t_unix":1797305759.72}
+```
+
+| field | meaning |
+|---|---|
+| `input` | `"controller"` or `"hand"` (`null` when nothing is tracked) |
+| `tracked` | pose valid; `pos`/`quat` are `null` when false |
+| `clutch` | following on (THUMBSTICK click toggles); `clutch_id` increments on every clutch-on |
+| `grip` | gripper closure, `0` open .. `1` closed (TRIGGER toggles); `null` until the first press = leave the gripper as is |
+| `recording` | inside a demo episode (A toggles) |
+| `t` | monotonic seconds on the teleop Mac (always increasing); `t_unix` wall clock for reference |
+| `seq` | message counter across all message types |
+
+Buttons (right controller): THUMBSTICK click = clutch, TRIGGER = grip, **A = episode start/stop**, **B = `{"type":"stop"}`** (also turns the clutch off). Left X = AR overlay alignment (setup only, not sent).
+Safety: the clutch is forced off when the hub (re)connects and when Quest poses stop for > 0.3 s.
+
+## Direct mode (earlier): `server.py --robot ws://HOST:9000`
+
 The teleop Mac is the WebSocket **client**. The robot computer runs a WebSocket **server** (default port 9000)
 and does IK + motor control. All messages are JSON text frames.
 
@@ -102,7 +132,9 @@ include the frame index in `state` as `"frame": {"overhead": 1203}` so frames ca
 | THUMBSTICK click | toggle following: on → arm follows the controller; off → arm holds (re-center your hand, click again) |
 | TRIGGER | each press toggles the gripper: 1st press open, next press closed (`--gripper-mode hold` for hold = closed) |
 
-| A (setup only) | AR overlay calibration: hold the controller at the real gripper tip and press A once |
+| A | demo episode start / stop (`episode` event) |
+| B | stop (`stop` event, clutch off) |
+| left X (setup only) | AR overlay calibration: hold the left controller at the real gripper tip and press X once |
 
 All other buttons are ignored. Hand-tracking fallback: fist held = following, pinch = trigger.
 
@@ -114,7 +146,7 @@ The teleop server sends a `viz` message back to the Quest page (~30 Hz) and the 
 - **orange gripper**: measured gripper from the robot's `state` (`ee_pos`, `ee_quat`, `gripper`); hidden if the robot sends no `ee_pos`
 - **RGB axes**: robot base frame (red +x forward, green +y left, blue +z up)
 
-Before calibration the overlay floats 0.4 m in front of where the session started. Press A with the controller at
+Before calibration the overlay floats 0.4 m in front of where the session started. Press left X with the left controller at
 the real gripper tip to snap it onto the robot. If the cyan and orange grippers drift apart, the robot is lagging
 or clamping the command.
 

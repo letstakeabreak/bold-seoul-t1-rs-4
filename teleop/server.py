@@ -32,7 +32,7 @@ from websockets.datastructures import Headers
 from websockets.exceptions import ConnectionClosed
 from websockets.http11 import Response
 
-from mapper import ArmMapper, MapperConfig, Viz
+from mapper import HUB_FRAME, ArmMapper, MapperConfig, Viz, hub_sample
 
 ROOT = Path(__file__).resolve().parent
 WEB = ROOT / "web"
@@ -195,6 +195,109 @@ class RobotLink:
                 self.log.write(json.dumps({**state, "t_server": time.time()}) + "\n")
 
 
+class HubLink:
+    """Team hub link: ws://HOST:8800/ws, first {"channel":"teleop"}, wait for "ready", then one JSON per message.
+
+    Sends the newest "teleop" sample at a fixed rate (default 30 Hz) and events ("episode", "stop") as they
+    happen, never dropped. t is monotonic seconds (always increasing). Every sent and received message is
+    written to the current Quest session log as hub_tx / hub_rx.
+    """
+
+    MAX_BYTES = 64 * 1024
+
+    def __init__(self, url, rate_hz):
+        self.url, self.period = url, 1.0 / rate_hz
+        self.latest = None
+        self.events = []
+        self.seq = 0
+        self.connected = False
+        self.ready = False
+        self.log = None
+        self.last_pose = time.monotonic()
+        self.sent = 0
+        self.received = 0
+        self.last_rx = None
+
+    def push(self, sample, events):
+        self.latest = sample
+        self.events.extend(events)
+
+    def release(self):
+        """Following off (used on connect and by the watchdog) so the arm can never jump."""
+        MAPPER.engaged = False
+        MAPPER._stick_down = True
+        if self.latest is not None:
+            self.latest = {**self.latest, "clutch": False, "dpos": [0.0, 0.0, 0.0], "drot": [0.0, 0.0, 0.0]}
+
+    async def run(self):
+        while True:
+            try:
+                async with connect(self.url, open_timeout=3, max_size=2**20) as ws:
+                    await ws.send(json.dumps({"channel": "teleop"}))
+                    await self._wait_ready(ws)
+                    self.release()
+                    self.connected = self.ready = True
+                    print(f"[hub] connected and ready {self.url}")
+                    reader = asyncio.create_task(self._read(ws))
+                    try:
+                        while True:
+                            if time.monotonic() - self.last_pose > 0.3 and MAPPER.engaged:
+                                self.release()
+                                print("[hub] Quest pose watchdog: clutch off")
+                            if reader.done():
+                                await reader
+                                raise ConnectionError("hub reader closed")
+                            while self.events:
+                                await self._send(ws, self.events.pop(0))
+                            if self.latest is not None:
+                                await self._send(ws, self.latest)
+                            await asyncio.sleep(self.period)
+                    finally:
+                        reader.cancel()
+                        await asyncio.gather(reader, return_exceptions=True)
+            except Exception as e:  # reconnect on any link error
+                if self.connected or self.ready:
+                    print(f"[hub] disconnected: {e!r}")
+                self.connected = self.ready = False
+                await asyncio.sleep(1.0)
+
+    async def _wait_ready(self, ws):
+        async with asyncio.timeout(5):
+            while True:
+                raw = await ws.recv()
+                self._log_rx(raw)
+                try:
+                    m = json.loads(raw)
+                except ValueError:
+                    m = raw
+                if (isinstance(m, dict) and "ready" in (m.get("type"), m.get("status"), m.get("state"), m.get("event"))) \
+                        or (isinstance(m, str) and "ready" in m.lower()):
+                    return
+
+    async def _send(self, ws, msg):
+        self.seq += 1
+        out = {**msg, "seq": self.seq, "t": round(time.monotonic(), 4), "t_unix": round(time.time(), 4)}
+        raw = json.dumps(out)
+        if len(raw.encode()) > self.MAX_BYTES:
+            print(f"[hub] dropped oversize message ({len(raw)} bytes)")
+            return
+        await ws.send(raw)
+        self.sent += 1
+        if self.log is not None:
+            self.log.write(json.dumps({"type": "hub_tx", "t_server": time.time(), "msg": out}) + "\n")
+
+    async def _read(self, ws):
+        async for raw in ws:
+            self._log_rx(raw)
+
+    def _log_rx(self, raw):
+        self.received += 1
+        self.last_rx = raw if isinstance(raw, str) else repr(raw)
+        if self.log is not None:
+            self.log.write(json.dumps({"type": "hub_rx", "t_server": time.time(), "raw": self.last_rx[:2000]}) + "\n")
+
+
+HUB: HubLink | None = None
 ROBOT: RobotLink | None = None
 MAPPER = ArmMapper()
 VIZ = Viz()
@@ -203,6 +306,13 @@ VIZ_PERIOD = 1 / 30
 
 
 def robot_status():
+    if HUB is not None:
+        if not HUB.ready:
+            return " | hub: offline"
+        m = HUB.latest or {}
+        rec = " REC" if m.get("recording") else ""
+        return (f" | hub: {'CLUTCH#' + str(m.get('clutch_id')) if m.get('clutch') else 'idle'} grip={m.get('grip')}"
+                f"{rec} sent={HUB.sent} rx={HUB.received}")
     if ROBOT is None:
         return ""
     if not ROBOT.connected:
@@ -226,6 +336,8 @@ async def handler(websocket):
     with log_path.open("w") as log:
         if ROBOT is not None:
             ROBOT.log = log
+        if HUB is not None:
+            HUB.log = log
         try:
             async for raw in websocket:
                 msg = json.loads(raw)
@@ -236,19 +348,28 @@ async def handler(websocket):
                         ROBOT.last_pose = time.monotonic()
                     ctrl = msg.get(ARM_HAND)
                     out = MAPPER.update(ctrl)
+                    cmd = out[-1] if out and out[-1]["type"] == "ee_delta" else None
+                    events = [m for m in out if m["type"] != "ee_delta"]
+                    for ev in events:
+                        print(f"[event] {ev}")
                     if ROBOT is not None:
                         ROBOT.push(out)
+                    if HUB is not None:
+                        HUB.last_pose = time.monotonic()
+                        HUB.push(hub_sample(ctrl, cmd, MAPPER, MAPPER.cfg.yaw_deg), events)
                     state = ROBOT.last_state if ROBOT is not None else None
-                    VIZ.update(out[-1] if out else None, state)
-                    # A (setup only): controller held at the real gripper tip -> align the AR overlay
-                    a = bool(ctrl and ctrl.get("a") and ctrl.get("pos"))
+                    VIZ.update(cmd, state)
+                    # Left X (setup only): left controller held at the real gripper tip -> align the AR overlay
+                    lctrl = msg.get("left" if ARM_HAND == "right" else "right")
+                    a = bool(lctrl and lctrl.get("input") == "controller" and lctrl.get("a") and lctrl.get("pos"))
                     if a and not a_down:
-                        VIZ.calibrate(ctrl["pos"], state)
+                        VIZ.calibrate(lctrl["pos"], state)
                         print(f"[viz] calibrated: robot base at {VIZ.base_pos} (WebXR)")
                     a_down = a
                     if time.monotonic() - last_viz >= VIZ_PERIOD:
                         last_viz = time.monotonic()
-                        status = "none" if ROBOT is None else ("online" if ROBOT.connected else "offline")
+                        status = ("none" if ROBOT is None and HUB is None else
+                                  "online" if (ROBOT and ROBOT.connected) or (HUB and HUB.ready) else "offline")
                         await websocket.send(json.dumps(VIZ.message(state, status)))
                 count += 1
                 now = time.monotonic()
@@ -263,6 +384,10 @@ async def handler(websocket):
                 ROBOT.release()
                 if ROBOT.log is log:
                     ROBOT.log = None
+            if HUB is not None:  # Quest gone -> clutch off so the robot holds
+                HUB.release()
+                if HUB.log is log:
+                    HUB.log = None
             print(f"[disconnected] saved {log_path.relative_to(ROOT.parent)}")
 
 
@@ -295,6 +420,7 @@ def ssl_context():
 
 async def main(port, https):
     robot_task = asyncio.create_task(ROBOT.run()) if ROBOT is not None else None  # noqa: F841 keep a reference
+    hub_task = asyncio.create_task(HUB.run()) if HUB is not None else None  # noqa: F841 keep a reference
     if https:
         # Wi-Fi mode: listen on all interfaces, TLS on, no adb needed.
         async with serve(handler, "0.0.0.0", port, process_request=process_request, max_size=2**20,
@@ -313,6 +439,7 @@ if __name__ == "__main__":
     parser.add_argument("--port", type=int, default=8000)
     parser.add_argument("--https", action="store_true", help="Wi-Fi mode with a self-signed cert (no adb)")
     parser.add_argument("--robot", help="robot computer WebSocket, e.g. ws://192.168.0.20:9000")
+    parser.add_argument("--hub", help="team hub WebSocket, e.g. ws://172.16.71.53:8800/ws (channel teleop)")
     parser.add_argument("--hand", choices=["right", "left"], default="right", help="controller that drives the arm")
     parser.add_argument("--rate", type=float, default=30.0, help="command rate to the robot (Hz)")
     parser.add_argument("--pos-scale", type=float, default=1.0)
@@ -328,4 +455,7 @@ if __name__ == "__main__":
     VIZ = Viz(args.yaw_deg)
     if args.robot:
         ROBOT = RobotLink(args.robot, args.rate)
+    if args.hub:
+        HUB = HubLink(args.hub, args.rate)
+        print(f"[hub] frame: {HUB_FRAME}")
     asyncio.run(main(args.port, args.https))

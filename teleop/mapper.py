@@ -7,7 +7,8 @@ Only two controller inputs are used:
   - TRIGGER toggles the gripper: 1st press opens, next press closes, and so on. Until the first
     press no gripper command is sent (gripper = None), so the robot keeps its current gripper state.
     "hold" mode (hold = closed) is still available.
-  Hand-tracking fallback: fist held = following, pinch = trigger.
+  - A toggles a demo episode (start/stop markers); B sends a stop (backup halt, following off).
+  Hand-tracking fallback: fist held = following, pinch = trigger (no A/B).
   There is no e-stop button on the controller: the robot side keeps a physical e-stop.
 
 The robot computer anchors each delta to its own end-effector pose at the start of the clutch
@@ -111,6 +112,9 @@ class ArmMapper:
     _trig_down: bool = False
     _stick_down: bool = False
     _last_input: str | None = None
+    recording: bool = False         # demo episode in progress (A toggles)
+    _a_down: bool = False
+    _b_down: bool = False
     _anchor_pos: tuple | None = None
     _anchor_quat: tuple | None = None
 
@@ -128,7 +132,22 @@ class ArmMapper:
         if kind != self._last_input:
             self.engaged = False
             self._trig_down = self._stick_down = True
+            self._a_down = self._b_down = True
             self._last_input = kind
+
+        # B -> stop (backup halt): following off, robot side should stop immediately
+        b = bool(ctrl.get("b"))
+        if b and not self._b_down:
+            self.engaged = False
+            out.append({"type": "stop"})
+        self._b_down = b
+
+        # A -> demo episode start / stop (cuts one demo out of the stream)
+        a = bool(ctrl.get("a"))
+        if a and not self._a_down:
+            self.recording = not self.recording
+            out.append({"type": "episode", "state": "start" if self.recording else "stop"})
+        self._a_down = a
 
         # Trigger -> gripper
         trig = float(ctrl.get("trigger") or 0.0)
@@ -277,3 +296,41 @@ class Viz:
                 "base": {"pos": r(self.base_pos), "quat": r(self.base_quat)},
                 "target": {"pos": r(self.target_pos), "quat": r(self.target_quat), "gripper": self.gripper},
                 "actual": actual}
+
+
+# ---------- hub sample (teleop hub at ws://HOST:8800/ws, channel "teleop") ----------
+
+HUB_FRAME = ("Quest local-floor origin (floor point under the headset at session start), "
+             "+x forward (direction faced at start), +y left, +z up, metres; quat xyzw; "
+             "pos/quat absolute, dpos/drot relative to the clutch-on instant")
+
+
+def _clean(v):
+    return [round(c, 4) + 0.0 for c in v]  # + 0.0 turns -0.0 into 0.0
+
+
+def hub_sample(ctrl, cmd, mapper, yaw_deg=0.0):
+    """One teleop sample for the hub, all in the robot-aligned frame described by HUB_FRAME.
+
+    grip = gripper closure 0 (open) .. 1 (closed); None until the first trigger press (leave the gripper as is).
+    """
+    tracked = bool(ctrl and ctrl.get("tracked", True) and ctrl.get("pos") and ctrl.get("quat"))
+    pos = quat = None
+    if tracked:
+        pos = _clean(xr_to_robot_vec(ctrl["pos"], yaw_deg))
+        q = ctrl["quat"]
+        quat = _clean((*xr_to_robot_vec(q[:3], yaw_deg), q[3]))
+    g = mapper.gripper
+    return {
+        "type": "teleop",
+        "input": (ctrl or {}).get("input"),        # "controller" | "hand" | None (not tracked)
+        "tracked": tracked,
+        "pos": pos,
+        "quat": quat,
+        "clutch": bool(cmd and cmd["engaged"]),
+        "clutch_id": mapper.clutch_id,
+        "dpos": _clean(cmd["dpos"]) if cmd else [0.0, 0.0, 0.0],
+        "drot": _clean(cmd["drot"]) if cmd else [0.0, 0.0, 0.0],
+        "grip": None if g is None else round(1.0 - g, 3),
+        "recording": mapper.recording,
+    }
