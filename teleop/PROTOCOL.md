@@ -117,3 +117,15 @@ The teleop server sends a `viz` message back to the Quest page (~30 Hz) and the 
 Before calibration the overlay floats 0.4 m in front of where the session started. Press A with the controller at
 the real gripper tip to snap it onto the robot. If the cyan and orange grippers drift apart, the robot is lagging
 or clamping the command.
+
+## Sender link telemetry (local log only)
+
+The sender logs one `link_telemetry` record per second while connected:
+`t_server`, `rtt_ms` (mean), `rtt_max_ms` (both null without matched replies),
+`coalesced` (cumulative unsent poses replaced by newer commands), `unacked`
+(commands awaiting matching seq_applied), `expired` (cumulative replies absent
+for five seconds), and `queue` (pending latest command plus urgent messages).
+Expiration is an observation, not proof of network packet loss. RTT uses local
+command-send and state-arrival timestamps, without robot clock synchronization.
+No wire fields changed. Pose silence over 0.3 seconds forces following off.
+Every robot connection forces following off and requires a fresh operator click.

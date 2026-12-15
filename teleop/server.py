@@ -91,11 +91,46 @@ class RobotLink:
         self.last_state = None
         self.log = None           # file handle of the current Quest session log
         self.state_count = 0
+        self.last_pose = time.monotonic()
+        self.pending = {}
+        self.rtts = []
+        self.coalesced = 0
+        self.expired = 0
+        self.dirty = False
+        self.telemetry = "RTT=-"
+        self.last_report = time.monotonic()
+
+    def release(self):
+        MAPPER.engaged = False
+        MAPPER._stick_down = True
+        self.push([dict(type="ee_delta", engaged=False, clutch_id=MAPPER.clutch_id,
+                        dpos=[0, 0, 0], drot=[0, 0, 0], gripper=None)])
+
+    def report(self):
+        now = time.time()
+        for seq, sent in list(self.pending.items()):
+            if now - sent > 5:
+                del self.pending[seq]
+                self.expired += 1
+        avg = sum(self.rtts) / len(self.rtts) if self.rtts else None
+        peak = max(self.rtts) if self.rtts else None
+        record = dict(type="link_telemetry", t_server=now, rtt_ms=avg,
+                      rtt_max_ms=peak, coalesced=self.coalesced,
+                      unacked=len(self.pending), expired=self.expired,
+                      queue=len(self.urgent) + int(self.dirty))
+        self.telemetry = (f"RTT={avg:.1f}ms" if avg is not None else "RTT=-") + f" unacked={len(self.pending)} coalesced={self.coalesced} expired={self.expired} queue={record['queue']}"
+        print("[robot] " + self.telemetry + (" WARNING RTT > 100 ms" if peak is not None and peak > 100 else ""))
+        if self.log is not None:
+            self.log.write(json.dumps(record) + "\n")
+        self.rtts.clear()
 
     def push(self, msgs):
         for m in msgs:
             if m["type"] == "ee_delta":
+                if self.dirty:
+                    self.coalesced += 1
                 self.latest = m
+                self.dirty = True
             else:
                 self.urgent.append(m)
 
@@ -103,18 +138,32 @@ class RobotLink:
         while True:
             try:
                 async with connect(self.url, open_timeout=3) as ws:
+                    self.release()
+                    self.pending.clear()
+                    self.last_state = None
                     self.connected = True
                     print(f"[robot] connected {self.url}")
                     reader = asyncio.create_task(self._read(ws))
                     try:
                         while True:
+                            if time.monotonic() - self.last_pose > 0.3 and MAPPER.engaged:
+                                self.release()
+                                print("[robot] Quest pose watchdog: following off")
+                            if time.monotonic() - self.last_report >= 1:
+                                self.report()
+                                self.last_report = time.monotonic()
+                            if reader.done():
+                                await reader
+                                raise ConnectionError("robot reader closed")
                             while self.urgent:
                                 await self._send(ws, self.urgent.pop(0))
                             if self.latest is not None:
                                 await self._send(ws, self.latest)
+                                self.dirty = False
                             await asyncio.sleep(self.period)
                     finally:
                         reader.cancel()
+                        await asyncio.gather(reader, return_exceptions=True)
             except Exception as e:  # reconnect on any link error
                 if self.connected:
                     print(f"[robot] disconnected: {e!r}")
@@ -124,6 +173,7 @@ class RobotLink:
     async def _send(self, ws, msg):
         self.seq += 1
         out = {**msg, "seq": self.seq, "t": time.time()}
+        self.pending[self.seq] = out["t"]
         await ws.send(json.dumps(out))
         if self.log is not None:
             self.log.write(json.dumps({**out, "t_server": out["t"]}) + "\n")
@@ -134,6 +184,11 @@ class RobotLink:
                 state = json.loads(raw)
             except ValueError:
                 continue
+            if not isinstance(state, dict) or state.get("type") != "state":
+                continue
+            sent = self.pending.pop(state.get("seq_applied"), None)
+            if sent is not None:
+                self.rtts.append((time.time() - sent) * 1000)
             self.last_state = state
             self.state_count += 1
             if self.log is not None:
@@ -160,7 +215,7 @@ def robot_status():
     st = ROBOT.last_state or {}
     fault = f" fault={st['fault']}" if st.get("fault") else ""
     joints = " joints=on" if st.get("joints") else ""
-    return f" | robot: {eng} d=({dp[0]:+.3f},{dp[1]:+.3f},{dp[2]:+.3f}) grip={grip}{joints}{fault}"
+    return f" | robot: {eng} d=({dp[0]:+.3f},{dp[1]:+.3f},{dp[2]:+.3f}) grip={grip}{joints}{fault} {ROBOT.telemetry}"
 
 
 async def handler(websocket):
@@ -177,6 +232,8 @@ async def handler(websocket):
                 msg["t_server"] = time.time()
                 log.write(json.dumps(msg) + "\n")
                 if msg.get("type") == "pose":
+                    if ROBOT is not None:
+                        ROBOT.last_pose = time.monotonic()
                     ctrl = msg.get(ARM_HAND)
                     out = MAPPER.update(ctrl)
                     if ROBOT is not None:
@@ -203,7 +260,7 @@ async def handler(websocket):
             pass  # Quest browser closed or slept; not an error
         finally:
             if ROBOT is not None:  # Quest gone -> release the clutch so the robot holds
-                ROBOT.push(MAPPER.update(None))
+                ROBOT.release()
                 if ROBOT.log is log:
                     ROBOT.log = None
             print(f"[disconnected] saved {log_path.relative_to(ROOT.parent)}")
