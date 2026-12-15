@@ -221,22 +221,39 @@ function buildObstacles() {
   }
 }
 buildObstacles();
+// live depth voxels (served by sim/serve.py from the hub depth channel): instanced cubes, updated in place
+const MAX_PTS = 600;
+const ptsMesh = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshBasicMaterial({ transparent: true, opacity: 0.45, depthWrite: false }), MAX_PTS);
+ptsMesh.count = 0; ptsMesh.frustumCulled = false; hud.add(ptsMesh);
+let depthPts = [], depthR = 0.015, depthInfo = null;
+const pm = new THREE.Matrix4(), pc = new THREE.Color();
+function setDepth(points) {
+  depthPts = points && Array.isArray(points.p) ? points.p.slice(0, MAX_PTS) : [];
+  depthR = points && points.r ? points.r : 0.015;
+  depthInfo = points ? points.status : null;
+  ptsMesh.count = depthPts.length;
+  depthPts.forEach((c, i) => {
+    pm.makeScale(depthR * 1.8, depthR * 1.8, depthR * 1.8).setPosition(c[0], c[1], c[2]);
+    ptsMesh.setMatrixAt(i, pm);
+    ptsMesh.setColorAt(i, pc.setHex(GREEN));
+  });
+  ptsMesh.instanceMatrix.needsUpdate = true;
+  if (ptsMesh.instanceColor) ptsMesh.instanceColor.needsUpdate = true;
+}
 let obsSig = '';
 async function pollObstacles() {
   try {
     const r = await fetch('obstacles.json', { cache: 'no-store' });
     if (r.ok) {
-      const txt = await r.text();
-      if (txt !== obsSig) {
-        obsSig = txt;
-        const j = JSON.parse(txt);
-        const list = Array.isArray(j) ? j : j.obstacles;
-        if (Array.isArray(list)) { obstacles = list; buildObstacles(); }
-      }
+      const j = await r.json();
+      const list = Array.isArray(j) ? j : j.obstacles;
+      const sig = JSON.stringify(list);
+      if (Array.isArray(list) && sig !== obsSig) { obsSig = sig; obstacles = list; buildObstacles(); }
+      setDepth(j.points);
     }
-  } catch (e) { /* keep the last good list */ }
+  } catch (e) { /* keep the last good data */ }
 }
-pollObstacles(); setInterval(pollObstacles, 1000);
+pollObstacles(); setInterval(pollObstacles, 250);
 
 function closest(o, p) {   // closest point on obstacle o to p, and signed distance
   if (o.type === 'plane') return { q: [p[0], p[1], o.z], d: p[2] - o.z };
@@ -274,13 +291,27 @@ function proximity(qq, extra) {
       if (d < best.d) best = { d, p, q: c.q, k };
     }
   });
+  depthPts.forEach((c, i) => {   // voxel centres as small balls
+    for (const p of pts) {
+      const d = Math.hypot(p[0] - c[0], p[1] - c[1], p[2] - c[2]) - depthR - BODY_R;
+      if (d < best.d) best = { d, p, q: c, k: -1, i };
+    }
+  });
   return best;
 }
 function updateProximity(qq, engaged) {
   const target = viz && viz.engaged ? simTarget : null;
   const b = proximity(qq, target);
   const level = b.d < PROX.hit ? 3 : b.d < PROX.near ? 2 : b.d < PROX.warn ? 1 : 0;
-  proxState = { d: b.d, level, name: b.k !== undefined ? (obstacles[b.k].name || obstacles[b.k].type) : '' };
+  proxState = { d: b.d, level, name: b.k === -1 ? 'depth' : b.k !== undefined ? (obstacles[b.k].name || obstacles[b.k].type) : '' };
+  if (depthPts.length) {   // tint the depth voxels by their own gap to the gripper tip
+    const tip = fk(arm, qq).tcp;
+    depthPts.forEach((c, i) => {
+      const d = Math.hypot(tip[12] - c[0], tip[13] - c[1], tip[14] - c[2]) - depthR - BODY_R;
+      ptsMesh.setColorAt(i, pc.setHex(d < PROX.hit ? RED : d < PROX.near ? 0xfb923c : d < PROX.warn ? AMBER : GREEN));
+    });
+    if (ptsMesh.instanceColor) ptsMesh.instanceColor.needsUpdate = true;
+  }
   const col = [GREEN, AMBER, 0xfb923c, RED][level];
   obsMeshes.forEach((m, k) => {
     if (!m) return;
@@ -298,7 +329,7 @@ function updateProximity(qq, engaged) {
     proxHalo.position.fromArray(b.p); proxHalo.scale.setScalar(BODY_R + 0.015 + 0.01 * level);
     proxHalo.material.color.setHex(col); proxHalo.material.opacity = 0.08 + 0.08 * level;
     proxSpot.position.fromArray(b.q); proxSpot.material.color.setHex(col);
-    const ob = obstacles[b.k];
+    const ob = b.k >= 0 ? obstacles[b.k] : { type: 'points' };
     proxSpot.rotation.set(0, 0, 0);
     if (ob && ob.type !== 'plane') proxSpot.lookAt(proxSpot.parent.localToWorld(new THREE.Vector3(...b.p)));
   }
@@ -313,7 +344,7 @@ function updateProximity(qq, engaged) {
 // status beacons (billboard, right side of the robot)
 const beacons = new THREE.Group(); beacons.position.set(0.05, -0.3, 0.28); hud.add(beacons);
 const title = label('reBot B601-DM · SIM', { size: 0.02, color: '#7dd3fc' }); title.position.set(0, 0.1, 0); beacons.add(title);
-const BEACONS = ['LINK', 'CLUTCH', 'GRIP', 'ALIGN', 'NEAR'].map((name, k) => {
+const BEACONS = ['LINK', 'CLUTCH', 'GRIP', 'ALIGN', 'NEAR', 'DEPTH'].map((name, k) => {
   const g = new THREE.Group(); g.position.set(0, 0.055 - k * 0.035, 0);   // billboard: layout in local x/y
   const orb = new THREE.Mesh(new THREE.SphereGeometry(0.008, 20, 14), glow(GREY, 0.95));
   orb.position.x = -0.075;
@@ -502,6 +533,9 @@ function update(dt) {
   setBeacon(2, grip > 0.5 ? GREEN : AMBER, viz && viz.target.gripper == null ? 'GRIP —' : grip > 0.5 ? 'GRIP OPEN' : 'GRIP CLOSED');
   setBeacon(3, viz && viz.calibrated ? GREEN : AMBER, viz && viz.calibrated ? 'ALIGNED' : 'ALIGN: left X');
   setBeacon(4, [GREEN, AMBER, 0xfb923c, RED][proxState.level], proxState.level ? `NEAR ${Math.max(0, proxState.d * 100).toFixed(0)}cm` : 'CLEAR');
+  const di = depthInfo;
+  setBeacon(5, di && di.connected && di.calibrated && depthPts.length ? GREEN : di && di.connected ? AMBER : GREY,
+    !di ? 'DEPTH off' : !di.connected ? 'DEPTH no hub' : !di.calibrated ? 'DEPTH no calib' : di.frames && depthPts.length ? `DEPTH ${depthPts.length} vox` : 'DEPTH waiting');
   title.userData.set(ikErr > 0.005 ? `IK out of reach ${(ikErr * 1000).toFixed(0)} mm` : 'reBot B601-DM · SIM', ikErr > 0.005 ? '#fbbf24' : '#7dd3fc');
 }
 

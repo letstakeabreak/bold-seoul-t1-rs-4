@@ -82,11 +82,27 @@ def process_request(connection, request):
         for mtime, p, size in all_logs()[:40]:
             items.append({"name": p.name, "path": str(p), "size": size, "mtime": mtime, **log_summary(p)})
         return _respond(json.dumps(items).encode(), "application/json")
+    if path == "/obstacles.json":
+        return _respond(json.dumps(obstacles_doc()).encode(), "application/json")
     name = "index.html" if path in ("/", "") else path.lstrip("/")
     f = (WEB / name).resolve()
     if WEB not in f.parents or not f.is_file():
         return connection.respond(HTTPStatus.NOT_FOUND, "not found\n")
     return _respond(f.read_bytes(), TYPES.get(f.suffix, "application/octet-stream"))
+
+
+DEPTH = None   # DepthObstacles when --depth-hub is given
+
+
+def obstacles_doc():
+    """Static obstacles (web/obstacles.json) plus live depth voxels from the hub, if any."""
+    try:
+        doc = json.loads((WEB / "obstacles.json").read_text())
+    except (OSError, ValueError):
+        doc = {"obstacles": []}
+    if DEPTH is not None:
+        doc["points"] = DEPTH.snapshot()
+    return doc
 
 
 def _respond(body, ctype):
@@ -251,6 +267,9 @@ def static_only(connection, request):
 
 
 async def main(port, xr_port, certs):
+    if DEPTH is not None:
+        asyncio.get_running_loop().create_task(DEPTH.run())
+        print(f"depth: subscribing {DEPTH.url}  calib: {DEPTH.calib_path}")
     async with serve(handler, "127.0.0.1", port, process_request=process_request):
         print(f"sim: http://localhost:{port}   logs: {', '.join(str(d) for d in LOG_DIRS)}")
         if xr_port:
@@ -267,6 +286,12 @@ if __name__ == "__main__":
     ap.add_argument("--logs", action="append", help="teleop log folder (repeatable); default teleop/logs")
     ap.add_argument("--xr-port", type=int, default=0, help="also serve xr.html over https on the LAN (e.g. 8771)")
     ap.add_argument("--certs", default=str(ROOT.parent / "teleop" / "certs"), help="folder with cert.pem/key.pem")
+    ap.add_argument("--depth-hub", help="hub WebSocket to read the depth channel from, e.g. ws://172.16.71.53:8800/ws")
+    ap.add_argument("--depth-calib", default=str(ROOT / "depth_calib.json"),
+                    help="base_T_camera (4x4 row-major, metres) for the depth camera")
     a = ap.parse_args()
+    if a.depth_hub:
+        from depth import DepthObstacles
+        DEPTH = DepthObstacles(a.depth_hub, a.depth_calib)
     LOG_DIRS = [Path(p).expanduser().resolve() for p in (a.logs or [str(ROOT.parent / "teleop" / "logs")])]
     asyncio.run(main(a.port, a.xr_port, Path(a.certs).expanduser()))

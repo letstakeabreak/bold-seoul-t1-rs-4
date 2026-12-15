@@ -29,6 +29,27 @@ Quest page. Life-size arm on the robot base (left X aligns it), joint dials, clu
 marker, TCP trail, status beacons, haptic ticks on clutch / gripper changes.
 Wrist-camera panel is off by default (add `?wrist` to the URL to show it). The https port serves static files only.
 
+## Obstacles and haptics (in-headset)
+
+The XR page reads `/obstacles.json` 4 times a second: the static shapes in `web/obstacles.json` (plane / sphere /
+box, robot base frame) plus live depth voxels when the server is started with `--depth-hub`.
+The nearest gap from the gripper, wrist or command target to any obstacle drives a line + cm label, colour-coded
+voxels, a NEAR beacon, and right-controller pulses while the clutch is on (10 / 5 / 2 cm levels).
+
+Depth comes from the hub `depth` channel (format in `quest/BRIEF_V2.md`: 4-byte LE JSON length, header, then
+int16 x,y,z mm + uint8 r,g,b per point, camera frame). `sim/depth.py` moves points to the robot base frame with
+`base_T_camera` from the calibration file, keeps 3 cm voxels above the table, drops points on the real arm (hub
+`state` joints), and serves the voxels. Without a calibration file it shows "DEPTH no calib" and uses nothing.
+
+```bash
+python sim/depth_fake.py --port 8898        # synthetic table + box + moving ball, for testing
+python sim/serve.py --xr-port 8771 --depth-hub ws://127.0.0.1:8898/ws --depth-calib sim/depth_calib.fake.json
+# real hub, once its depth channel is live and the camera is calibrated:
+python sim/serve.py --xr-port 8771 --depth-hub ws://172.16.71.53:8800/ws --depth-calib sim/depth_calib.json
+```
+
+`sim/depth_calib.json`: `{"base_T_camera": [16 numbers, row-major, metres]}`, camera pose in the robot base frame.
+
 ## Views
 
 | View | What it shows |
