@@ -42,3 +42,4 @@ hub/__pycache__/
 **/last_message*.txt
 specs/last_*.txt
 quest/ref/
+!TEAM_HANDOFF.md
