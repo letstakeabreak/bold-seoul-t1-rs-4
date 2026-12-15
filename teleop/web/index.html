@@ -34,7 +34,11 @@ function connect() {
   ws.onopen = () => { lines.ws = 'ws: connected'; render(); };
   ws.onclose = () => { lines.ws = 'ws: disconnected, retrying'; render(); setTimeout(connect, 1000); };
   ws.onerror = () => {};
+  ws.onmessage = ev => {
+    try { const m = JSON.parse(ev.data); if (m.type === 'viz') viz = m; } catch (e) {}
+  };
 }
+let viz = null;  // latest overlay state from the server (robot base frame poses)
 connect();
 
 const round = (v, n = 4) => Math.round(v * 10 ** n) / 10 ** n;
@@ -109,11 +113,117 @@ function readHand(source, frame, refSpace) {
   };
 }
 
+// ---------- AR overlay: ghost (commanded) gripper, actual gripper, robot base axes ----------
+// Minimal WebGL: every shape is a shaded box. Poses come from the server's "viz" message:
+//   base   : robot base pose in WebXR space
+//   target : commanded gripper pose in the robot base frame (ghost)
+//   actual : measured gripper pose in the robot base frame (from the robot's state)
+// Gripper model convention: identity = pointing down (-z), fingers spread along y.
+function mat4FromPQ(p, q, s = [1, 1, 1]) {
+  const [x, y, z, w] = q;
+  const xx = x * x, yy = y * y, zz = z * z, xy = x * y, xz = x * z, yz = y * z, wx = w * x, wy = w * y, wz = w * z;
+  return new Float32Array([
+    (1 - 2 * (yy + zz)) * s[0], 2 * (xy + wz) * s[0], 2 * (xz - wy) * s[0], 0,
+    2 * (xy - wz) * s[1], (1 - 2 * (xx + zz)) * s[1], 2 * (yz + wx) * s[1], 0,
+    2 * (xz + wy) * s[2], 2 * (yz - wx) * s[2], (1 - 2 * (xx + yy)) * s[2], 0,
+    p[0], p[1], p[2], 1]);
+}
+function mat4Mul(a, b) {
+  const o = new Float32Array(16);
+  for (let c = 0; c < 4; c++) for (let r = 0; r < 4; r++) {
+    let v = 0; for (let k = 0; k < 4; k++) v += a[k * 4 + r] * b[c * 4 + k]; o[c * 4 + r] = v;
+  }
+  return o;
+}
+const I_Q = [0, 0, 0, 1];
+
+function createOverlay(gl) {
+  const sh = (type, src) => { const x = gl.createShader(type); gl.shaderSource(x, src); gl.compileShader(x); return x; };
+  const prog = gl.createProgram();
+  gl.attachShader(prog, sh(gl.VERTEX_SHADER, `
+    attribute vec3 pos; attribute vec3 nrm; uniform mat4 proj, view, model; varying float shade;
+    void main() {
+      vec3 n = normalize(mat3(model) * nrm);
+      shade = 0.55 + 0.45 * max(dot(n, normalize(vec3(0.3, 1.0, 0.5))), 0.0);
+      gl_Position = proj * view * model * vec4(pos, 1.0);
+    }`));
+  gl.attachShader(prog, sh(gl.FRAGMENT_SHADER, `
+    precision mediump float; uniform vec4 color; varying float shade;
+    void main() { gl_FragColor = vec4(color.rgb * shade, color.a); }`));
+  gl.linkProgram(prog);
+  // unit cube centred at the origin, 6 faces x 2 triangles, interleaved position + normal
+  const v = [];
+  const faces = [[0, 1], [0, -1], [1, 1], [1, -1], [2, 1], [2, -1]];
+  for (const [ax, sg] of faces) {
+    const n = [0, 0, 0]; n[ax] = sg;
+    const u = (ax + 1) % 3, w = (ax + 2) % 3;
+    const corner = (a, b) => { const c = [0, 0, 0]; c[ax] = 0.5 * sg; c[u] = a; c[w] = b * sg; return [...c, ...n]; };
+    v.push(...corner(-.5, -.5), ...corner(.5, -.5), ...corner(.5, .5), ...corner(-.5, -.5), ...corner(.5, .5), ...corner(-.5, .5));
+  }
+  const buf = gl.createBuffer();
+  gl.bindBuffer(gl.ARRAY_BUFFER, buf);
+  gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(v), gl.STATIC_DRAW);
+  const loc = { pos: gl.getAttribLocation(prog, 'pos'), nrm: gl.getAttribLocation(prog, 'nrm'),
+    proj: gl.getUniformLocation(prog, 'proj'), view: gl.getUniformLocation(prog, 'view'),
+    model: gl.getUniformLocation(prog, 'model'), color: gl.getUniformLocation(prog, 'color') };
+
+  const boxes = [];  // [modelMatrix, rgba] collected per frame
+  function gripper(parent, g, rgba) {
+    const w = 0.02 + 0.05 * (g == null ? 1 : g);  // finger gap: open = 7 cm, closed = 2 cm
+    const at = (p, s) => boxes.push([mat4Mul(parent, mat4FromPQ(p, I_Q, s)), rgba]);
+    at([0, 0, 0.09], [0.018, 0.018, 0.08]);   // wrist stem
+    at([0, 0, 0.04], [0.03, w + 0.025, 0.02]); // palm
+    at([0, w / 2, 0], [0.02, 0.01, 0.06]);    // fingers (tips at z = -0.03)
+    at([0, -w / 2, 0], [0.02, 0.01, 0.06]);
+  }
+  function collect(vz) {
+    boxes.length = 0;
+    if (!vz) return;
+    const base = mat4FromPQ(vz.base.pos, vz.base.quat);
+    const ax = (p, s, rgba) => boxes.push([mat4Mul(base, mat4FromPQ(p, I_Q, s)), rgba]);
+    ax([0, 0, 0], [0.04, 0.04, 0.04], [0.8, 0.8, 0.8, 0.8]);
+    ax([0.06, 0, 0], [0.12, 0.008, 0.008], [1, 0.2, 0.2, 0.9]);   // robot +x (forward)
+    ax([0, 0.06, 0], [0.008, 0.12, 0.008], [0.2, 1, 0.2, 0.9]);   // robot +y (left)
+    ax([0, 0, 0.06], [0.008, 0.008, 0.12], [0.3, 0.5, 1, 0.9]);   // robot +z (up)
+    if (vz.actual) gripper(mat4Mul(base, mat4FromPQ(vz.actual.pos, vz.actual.quat)), vz.actual.gripper, [1, 0.55, 0.1, 0.95]);
+    const ghost = vz.engaged ? [0.2, 0.9, 1, 0.5] : [0.7, 0.7, 0.7, 0.3];
+    gripper(mat4Mul(base, mat4FromPQ(vz.target.pos, vz.target.quat)), vz.target.gripper, ghost);
+  }
+  return function draw(frame, refSpace, layer) {
+    const pose = frame.getViewerPose(refSpace);
+    if (!pose) return;
+    collect(viz);
+    gl.useProgram(prog);
+    gl.bindBuffer(gl.ARRAY_BUFFER, buf);
+    gl.enableVertexAttribArray(loc.pos); gl.vertexAttribPointer(loc.pos, 3, gl.FLOAT, false, 24, 0);
+    gl.enableVertexAttribArray(loc.nrm); gl.vertexAttribPointer(loc.nrm, 3, gl.FLOAT, false, 24, 12);
+    gl.enable(gl.DEPTH_TEST); gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
+    for (const view of pose.views) {
+      const vp = layer.getViewport(view);
+      gl.viewport(vp.x, vp.y, vp.width, vp.height);
+      gl.uniformMatrix4fv(loc.proj, false, view.projectionMatrix);
+      gl.uniformMatrix4fv(loc.view, false, view.transform.inverse.matrix);
+      // opaque first, then translucent (ghost) without depth writes
+      for (const pass of [0, 1]) {
+        gl.depthMask(pass === 0);
+        for (const [m, c] of boxes) {
+          if ((c[3] < 0.9) !== (pass === 1)) continue;
+          gl.uniformMatrix4fv(loc.model, false, m);
+          gl.uniform4fv(loc.color, c);
+          gl.drawArrays(gl.TRIANGLES, 0, 36);
+        }
+      }
+      gl.depthMask(true);
+    }
+  };
+}
+
 let session = null, sent = 0, lastRateT = performance.now();
 
 async function start(mode) {
   if (session) return;
   const gl = document.createElement('canvas').getContext('webgl', { xrCompatible: true, alpha: true });
+  const drawOverlay = createOverlay(gl);
   session = await navigator.xr.requestSession(mode, {
     requiredFeatures: ['local-floor'],
     optionalFeatures: ['hand-tracking'],
@@ -129,7 +239,8 @@ async function start(mode) {
     const layer = session.renderState.baseLayer;
     gl.bindFramebuffer(gl.FRAMEBUFFER, layer.framebuffer);
     gl.clearColor(0, 0, 0, 0);
-    gl.clear(gl.COLOR_BUFFER_BIT);
+    gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+    drawOverlay(frame, refSpace, layer);
 
     const msg = { type: 'pose', t_client: t, right: null, left: null };
     const head = frame.getViewerPose(refSpace);
@@ -148,7 +259,8 @@ async function start(mode) {
 
     const now = performance.now();
     if (now - lastRateT > 1000) {
-      lines.rate = `send rate: ${sent} Hz`;
+      lines.rate = `send rate: ${sent} Hz` + (viz ? ` | following: ${viz.engaged ? 'ON' : 'off'} | robot: ${viz.robot}` +
+        ` | overlay: ${viz.calibrated ? 'calibrated' : 'default (press A at the gripper tip)'}` : '');
       sent = 0; lastRateT = now; render();
     }
   };

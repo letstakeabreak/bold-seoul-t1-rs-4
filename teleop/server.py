@@ -32,7 +32,7 @@ from websockets.datastructures import Headers
 from websockets.exceptions import ConnectionClosed
 from websockets.http11 import Response
 
-from mapper import ArmMapper, MapperConfig
+from mapper import ArmMapper, MapperConfig, Viz
 
 ROOT = Path(__file__).resolve().parent
 WEB = ROOT / "web"
@@ -141,8 +141,10 @@ class RobotLink:
 
 
 ROBOT: RobotLink | None = None
-MAPPER: ArmMapper | None = None
+MAPPER = ArmMapper()
+VIZ = Viz()
 ARM_HAND = "right"
+VIZ_PERIOD = 1 / 30
 
 
 def robot_status():
@@ -165,7 +167,7 @@ async def handler(websocket):
     LOGS.mkdir(exist_ok=True)
     log_path = LOGS / f"{time.strftime('%Y%m%d-%H%M%S')}.jsonl"
     print(f"[connected] {websocket.remote_address} -> logging to {log_path.relative_to(ROOT.parent)}")
-    count, last_print = 0, time.monotonic()
+    count, last_print, last_viz, a_down = 0, time.monotonic(), 0.0, False
     with log_path.open("w") as log:
         if ROBOT is not None:
             ROBOT.log = log
@@ -174,8 +176,23 @@ async def handler(websocket):
                 msg = json.loads(raw)
                 msg["t_server"] = time.time()
                 log.write(json.dumps(msg) + "\n")
-                if ROBOT is not None and msg.get("type") == "pose":
-                    ROBOT.push(MAPPER.update(msg.get(ARM_HAND)))
+                if msg.get("type") == "pose":
+                    ctrl = msg.get(ARM_HAND)
+                    out = MAPPER.update(ctrl)
+                    if ROBOT is not None:
+                        ROBOT.push(out)
+                    state = ROBOT.last_state if ROBOT is not None else None
+                    VIZ.update(out[-1] if out else None, state)
+                    # A (setup only): controller held at the real gripper tip -> align the AR overlay
+                    a = bool(ctrl and ctrl.get("a") and ctrl.get("pos"))
+                    if a and not a_down:
+                        VIZ.calibrate(ctrl["pos"], state)
+                        print(f"[viz] calibrated: robot base at {VIZ.base_pos} (WebXR)")
+                    a_down = a
+                    if time.monotonic() - last_viz >= VIZ_PERIOD:
+                        last_viz = time.monotonic()
+                        status = "none" if ROBOT is None else ("online" if ROBOT.connected else "offline")
+                        await websocket.send(json.dumps(VIZ.message(state, status)))
                 count += 1
                 now = time.monotonic()
                 if now - last_print >= 0.5:
@@ -248,9 +265,10 @@ if __name__ == "__main__":
     parser.add_argument("--yaw-deg", type=float, default=0.0, help="operator heading vs robot +x")
     parser.add_argument("--gripper-mode", choices=["toggle", "hold"], default="toggle")
     args = parser.parse_args()
+    ARM_HAND = args.hand
+    MAPPER = ArmMapper(MapperConfig(pos_scale=args.pos_scale, rot_scale=args.rot_scale, rot_mode=args.rot_mode,
+                                    yaw_deg=args.yaw_deg, gripper_mode=args.gripper_mode))
+    VIZ = Viz(args.yaw_deg)
     if args.robot:
-        ARM_HAND = args.hand
-        MAPPER = ArmMapper(MapperConfig(pos_scale=args.pos_scale, rot_scale=args.rot_scale, rot_mode=args.rot_mode,
-                                        yaw_deg=args.yaw_deg, gripper_mode=args.gripper_mode))
         ROBOT = RobotLink(args.robot, args.rate)
     asyncio.run(main(args.port, args.https))

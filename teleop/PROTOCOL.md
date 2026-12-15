@@ -61,7 +61,7 @@ session log as the Quest samples and the commands, so one file holds the whole d
 | `seq_applied` | `seq` of the `ee_delta` this state follows | latency, command↔state matching |
 | `joints` | **measured** joint angles, rad, order `shoulder_pan, shoulder_lift, elbow_flex, wrist_flex, wrist_yaw, wrist_roll` | **dataset state/action** |
 | `gripper` | measured gripper, `1` open, `0` closed (normalized) | dataset |
-| `ee_pos`, `ee_quat` | FK end-effector pose in the robot base frame (m, xyzw) | trajectory transform, debugging |
+| `ee_pos`, `ee_quat` | FK end-effector pose in the robot base frame (m, xyzw). Convention: identity quaternion = gripper pointing straight down (-z), fingers opening along y | Quest AR overlay, trajectory transform |
 | `enabled`, `fault` | torque on, fault string or `null` | safety, shown on the teleop console |
 
 `joints` and `gripper` are required; the rest may be `null` if unavailable.
@@ -102,4 +102,18 @@ include the frame index in `state` as `"frame": {"overhead": 1203}` so frames ca
 | THUMBSTICK click | toggle following: on → arm follows the controller; off → arm holds (re-center your hand, click again) |
 | TRIGGER | each press toggles the gripper: 1st press open, next press closed (`--gripper-mode hold` for hold = closed) |
 
+| A (setup only) | AR overlay calibration: hold the controller at the real gripper tip and press A once |
+
 All other buttons are ignored. Hand-tracking fallback: fist held = following, pinch = trigger.
+
+## Quest AR overlay
+
+The teleop server sends a `viz` message back to the Quest page (~30 Hz) and the page draws over passthrough:
+
+- **cyan translucent gripper**: commanded target (grey while following is off)
+- **orange gripper**: measured gripper from the robot's `state` (`ee_pos`, `ee_quat`, `gripper`); hidden if the robot sends no `ee_pos`
+- **RGB axes**: robot base frame (red +x forward, green +y left, blue +z up)
+
+Before calibration the overlay floats 0.4 m in front of where the session started. Press A with the controller at
+the real gripper tip to snap it onto the robot. If the cyan and orange grippers drift apart, the robot is lagging
+or clamping the command.
