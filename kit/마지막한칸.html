@@ -1,0 +1,286 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; base-uri 'none'; form-action 'none'; connect-src 'none'">
+<title>마지막 한 칸 | 한 번의 움직임으로 완성하는 하트와 별, 로봇팔 현장용 종이 도안</title>
+<meta name="description" content="하트나 별 가운데 남은 빈칸에 조각을 놓거나 가림판을 밀어 그림을 완성합니다. 같은 비율로 그린 그림판과 조각을 A4로 인쇄하거나 각각 PNG로 받습니다. 프린터가 없다면 모눈을 켜고 종이에 직접 그릴 수 있습니다.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 9 9'%3E%3Cpath fill='%230b65df' d='M1 0h2v1h1v1h1V1h1V0h2v1h1v4H8v1H7v1H6v1H5v1H4V8H3V7H2V6H1V5H0V1h1z'/%3E%3Cpath fill='white' d='M3 3h3v3H3z'/%3E%3C/svg%3E">
+<style>
+:root{--font:"SF Pro Text","SF Pro",-apple-system,BlinkMacSystemFont,"Pretendard Variable",Pretendard,"Apple SD Gothic Neo",sans-serif;--ink:#1f2123;--gray:#6e6e73;--paper:#f5f5f7;--line:#e5e5e7;--blue:#0b65df}
+*{box-sizing:border-box;word-break:keep-all;overflow-wrap:break-word}
+body{margin:0;color:var(--ink);font:400 17px/1.6 var(--font);letter-spacing:-.015em;background:#fff}
+h1,h2,p,figure{margin:0}
+h1,h2{font-family:"SF Pro Display",var(--font);text-wrap:balance}
+h1{font-size:40px;line-height:1.25;font-weight:700;letter-spacing:-.03em}
+h2{font-size:24px;line-height:1.35;font-weight:600;letter-spacing:-.02em}
+p{max-width:640px}
+main{max-width:1080px;margin:auto;padding:48px 0 64px}
+header p{font-size:19px;margin-top:8px}
+.grid{display:grid;grid-template-columns:minmax(0,7fr) minmax(0,5fr);gap:48px;align-items:start;margin-top:32px}
+.stage{background:var(--paper);padding:20px;border-radius:18px;corner-shape:squircle}
+#image{width:100%;height:auto;aspect-ratio:10/9;display:block;border-radius:8px;background:white}
+.row,.actions,.choose{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.row{justify-content:space-between}
+.actions{gap:16px}
+.controls{margin-top:16px}
+.small{font-size:14px;line-height:1.45;color:var(--gray)}
+#state{font-weight:600;margin-top:16px}
+#hint{margin-top:8px}
+button,a{appearance:none;border:0;cursor:pointer;background:var(--paper);font:600 17px/1.35 var(--font);letter-spacing:-.015em;padding:8px 24px;min-width:48px;min-height:48px;border-radius:999px;color:var(--ink);display:inline-flex;align-items:center;justify-content:center;text-decoration:none;transition:background-color .2s ease-out}
+button:hover,a:hover{background:var(--line)}
+button:active,a:active{opacity:.75}
+:focus-visible{outline:2px solid var(--blue);outline-offset:2px}
+button:disabled{opacity:.55;cursor:default}
+button.primary{background:var(--blue);color:#fff}
+button.primary:hover{background:#0a58c2}
+button.text,a{background:transparent;color:var(--blue);padding:8px 0;border-radius:8px;font-weight:500}
+button.text:hover,a:hover{background:transparent;text-decoration:underline}
+.choice{margin-top:16px}
+.choice>p{font-weight:600;margin-bottom:8px}
+.choose button{flex:1;white-space:nowrap;padding-inline:16px}
+.choose button[aria-pressed=true]{color:white;background:var(--ink)}
+.choose button[aria-pressed=true]::before{content:"";width:12px;height:8px;margin-right:8px;transform:translateY(-2px) rotate(-45deg);border-left:2px solid white;border-bottom:2px solid white}
+#modeHint,#scaleHint,#guide p,#printInfo,#safety{margin-top:8px}
+#export{margin-top:32px;border-top:1px solid var(--line);padding-top:32px}
+#export .row{justify-content:flex-start;gap:8px 16px;margin-top:8px}
+#status:not(:empty){margin-top:16px}
+#saved{max-width:480px;margin:8px 0 0}
+#saved img{width:100%;height:auto;display:block;border:1px solid var(--line);border-radius:8px}
+#guide{margin-top:48px;padding:24px;background:var(--paper);border-radius:18px}
+#guide p{max-width:100%}
+#safety{max-width:100%}
+#pages,[hidden]{display:none!important}
+@media(min-width:1068px) and (max-width:1143px){main{padding-inline:32px}}
+@media(max-width:1067px){main{padding:32px}.grid{grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:24px}.stage{padding:16px}.choose button{padding-inline:12px}.controls{gap:8px}.controls .primary{padding-inline:16px}}
+@media(max-width:767px){body,button,a{font-size:16px}main{padding:24px 16px 48px}h1{font-size:28px}h2{font-size:20px}header p{font-size:17px}.grid{display:block;margin-top:24px}.settings{margin-top:32px}#guide{margin-top:32px;padding:16px}.stage{padding:16px}.choose button{padding-inline:12px}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+@page{size:A4 portrait;margin:0}
+@media print{
+  html,body{padding:0!important;margin:0!important;width:210mm!important;background:#fff!important}
+  main{display:none!important}
+  #pages{display:block!important;margin:0;padding:0}
+  #pages canvas{width:210mm;height:296.9mm;display:block;background:white;break-inside:avoid;page-break-inside:avoid;margin:0;padding:0}
+  #pages canvas+canvas{break-before:page;page-break-before:always}
+  body[data-print="piece"] #boardPage,body[data-print="board"] #piecePage{display:none!important}
+  body[data-print="piece"] #piecePage{break-before:auto;page-break-before:auto}
+}
+</style>
+</head>
+<body>
+<main>
+<header>
+<h1>마지막 한 칸</h1>
+<p id="lead">빈칸에 조각을 놓으면 하트가 완성됩니다.</p>
+</header>
+<noscript>자바스크립트를 지원하는 브라우저에서 이 파일을 열어 주세요.</noscript>
+<div class="grid">
+<section aria-label="도안 연습">
+<figure>
+<div class="stage"><canvas id="image" width="1200" height="1080" role="img" aria-label="하트 도안"></canvas></div>
+<figcaption>
+<div class="row controls">
+<button class="primary" id="toggle">한 칸 채워 보기</button>
+<button class="text" id="grid" aria-pressed="false">모눈 켜기</button>
+</div>
+<p id="state" role="status"></p>
+<p id="hint" class="small">실물의 시작과 끝을 같은 구도에서 촬영하세요. 이 연습 화면은 작동 증거로 쓰지 않습니다.</p>
+</figcaption>
+</figure>
+</section>
+<div class="settings">
+<section aria-labelledby="options">
+<h2 id="options">종이 도안</h2>
+<div class="choice">
+<p id="symbolTitle">그림</p>
+<div class="choose" role="group" aria-labelledby="symbolTitle" data-key="symbol">
+<button data-value="heart" aria-pressed="true">하트</button><button data-value="star" aria-pressed="false">별</button>
+</div>
+</div>
+<div class="choice">
+<p id="modeTitle">완성하는 방법</p>
+<div class="choose" role="group" aria-labelledby="modeTitle" data-key="mode">
+<button data-value="fill" aria-pressed="true">조각 놓기</button><button data-value="reveal" aria-pressed="false">가림판 밀기</button>
+</div>
+<p id="modeHint"></p>
+</div>
+<div class="choice">
+<p id="scaleTitle">종이 조각 한 변</p>
+<div class="choose" role="group" aria-labelledby="scaleTitle" data-key="size">
+<button data-value="30" aria-pressed="false">30 mm</button><button data-value="45" aria-pressed="false">45 mm</button><button data-value="60" aria-pressed="true">60 mm</button>
+</div>
+<p class="small" id="scaleHint"></p>
+</div>
+</section>
+<section id="export" aria-labelledby="output">
+<h2 id="output">흑백으로 인쇄하기</h2>
+<p id="printInfo">A4 세로, 실제 크기 100%로 인쇄합니다. 두 장의 50 mm 눈금을 자로 대조하세요.</p>
+<div class="row"><button id="both">두 장 인쇄</button><button class="text" id="boardPrint">그림판 인쇄</button><button class="text" id="piecePrint">조각 인쇄</button></div>
+<div class="actions"><button class="text" id="boardSave">그림판 PNG 저장</button><button class="text" id="pieceSave">조각 PNG 저장</button></div>
+<p id="status" role="status"></p>
+<div id="saved" hidden>
+<a id="again" download>다시 받기</a>
+<p class="small">다운로드가 막히면 아래 그림을 길게 눌러 저장하세요.</p>
+<img id="result" alt="인쇄용 PNG 도안">
+</div>
+</section>
+</div>
+</div>
+<section id="guide">
+<h2>프린터가 없을 때</h2>
+<p id="manual"></p>
+<p id="manual2"></p>
+<button class="text" id="draw">모눈으로 따라 그리기</button>
+</section>
+<p id="safety">장비 담당자와 배치를 정하세요. 노트북과 휴대폰은 로봇의 작업 범위 밖에 두고 종이 도안만 사용합니다.</p>
+</main>
+<div id="pages" aria-hidden="true"><canvas id="boardPage" width="2520" height="3564"></canvas><canvas id="piecePage" width="2520" height="3564"></canvas></div>
+<script>
+'use strict';
+const $=id=>document.getElementById(id);
+const icons={
+ heart:{name:'하트',subject:'하트가',rows:['011000110','111101111','111111111','111111111','111111111','011111110','001111100','000111000','000010000']},
+ star:{name:'별',subject:'별이',rows:['000010000','000111000','000111000','111111111','011111110','001111100','001111100','011101110','010000010']}
+};
+const options={symbol:'heart',mode:'fill',size:'60'};
+const font='"SF Pro Display","SF Pro Text",-apple-system,BlinkMacSystemFont,"Pretendard Variable",Pretendard,"Apple SD Gothic Neo",sans-serif';
+let completed=false,grid=false,link='',version=0;
+const icon=()=>icons[options.symbol],isReveal=()=>options.mode==='reveal';
+function label(ctx,text,x,y,h,weight=500,align='left',color='#000'){
+  ctx.fillStyle=color;ctx.textAlign=align;ctx.textBaseline='middle';
+  ctx.font=weight+' '+h+'px '+font;
+  ctx.fillText(text,x,y);
+}
+function fill(ctx,x,y,w,h,col='#000'){ctx.fillStyle=col;ctx.fillRect(x,y,w,h)}
+function line(ctx,x,y,x2,y2,width,color='#000'){
+  ctx.strokeStyle=color;ctx.lineWidth=width;
+  ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(x2,y2);ctx.stroke();
+}
+// All artwork, rehearsal and hand-copy views share the same nine by nine pattern.
+function shape(ctx,x,y,unit,full,showGrid){
+  const rows=icon().rows;
+  for(let r=0;r<9;r++)for(let c=0;c<9;c++){
+    const inHole=r>=3&&r<6&&c>=3&&c<6;
+    if(rows[r][c]==='1'&&(full||!inHole))fill(ctx,x+c*unit,y+r*unit,unit,unit);
+  }
+  if(showGrid){
+    for(let i=0;i<=9;i++){
+      const edge=i%3===0;
+      line(ctx,x+i*unit,y,x+i*unit,y+unit*9,edge?4:2,edge?'#0B65DF':'#8E8E93');
+      line(ctx,x,y+i*unit,x+unit*9,y+i*unit,edge?4:2,edge?'#0B65DF':'#8E8E93');
+    }
+  }
+}
+function preview(){
+  const ctx=$('image').getContext('2d');
+  fill(ctx,0,0,1200,1080,'#fff');
+  const full=completed || (grid&&isReveal());
+  shape(ctx,150,64,100,full,grid);
+  const caption=grid?'손그림용 모눈':completed?'완성 예상도':'시작 예상도';
+  label(ctx,caption+'   /   연습 전용',600,1020,40,600,'center','#6E6E73');
+  $('image').setAttribute('aria-label',icon().name+' '+caption+', '+(full?'중앙이 채워졌습니다.':'중앙 정사각형이 비었습니다.'));
+  $('toggle').textContent=completed?'처음으로 돌아가기':isReveal()?'가림판 밀어 보기':'한 칸 채워 보기';
+  $('grid').textContent=grid?'모눈 끄기':'모눈 켜기';
+  $('grid').setAttribute('aria-pressed',String(grid));
+  $('state').textContent=grid?(isReveal()?'밀기용 밑그림에는 중앙까지 칠합니다.':'중앙의 가로세로 세 칸은 비워 둡니다.'):completed?'연습용 완성 예상도입니다.':isReveal()?'가림판이 가운데를 덮은 연습 화면입니다.':'가운데 흰 부분에 검은 조각을 놓는 연습입니다.';
+}
+function paper(which){
+  const ctx=$(which+'Page').getContext('2d',{alpha:false});
+  ctx.setTransform(12,0,0,12,0,0);fill(ctx,0,0,210,297,'#fff');
+  const size=Number(options.size),cell=size/3,reveal=isReveal(),board=which==='board';
+  const title=board?'그림판':reveal?'흰 가림판':'검은 조각';
+  const kind=reveal?'가림판 밀기':'조각 놓기';
+  label(ctx,icon().name+'   /   '+title,15,19,7,700);
+  label(ctx,'종이 도안   '+(board?'1 / 2':'2 / 2'),195,19,4.2,600,'right');
+  label(ctx,kind+'     조각 한 변 '+size+' mm',15,32,4.5,500);
+  if(board){
+    shape(ctx,(210-cell*9)/2,144-cell*4.5,cell,reveal,false);
+    label(ctx,reveal?'밑그림의 정중앙을 흰 가림판으로 덮고 시작합니다.':'가운데 흰 정사각형에 검은 조각을 놓습니다.',15,251,4.7,600);
+  } else {
+    const x=(210-size)/2,y=144-size/2;
+    if(reveal){
+      ctx.lineWidth=.25;ctx.strokeStyle='#000';ctx.setLineDash([2,1]);ctx.strokeRect(x,y,size,size);ctx.setLineDash([]);
+    }else fill(ctx,x,y,size,size);
+    label(ctx,reveal?'점선을 따라 오린 뒤, 선이 없는 뒷면이 보이게 놓습니다.':'검은 정사각형의 가장자리를 따라 오립니다.',15,251,4.7,600);
+    label(ctx,size+' mm',105,y+size+10,4.2,500,'center');
+  }
+  line(ctx,15,274,65,274,.35);line(ctx,15,272,15,276,.35);line(ctx,65,272,65,276,.35);
+  label(ctx,'50 mm',70,274,4,600);
+  label(ctx,'A4   /   실제 크기 100%',195,274,4,500,'right');
+}
+function resetLink(){
+  version++;
+  if(link)URL.revokeObjectURL(link);
+  link='';$('again').removeAttribute('href');$('result').removeAttribute('src');$('saved').hidden=true;$('status').textContent='';
+}
+function update(){
+  resetLink();
+  const reveal=isReveal(),size=Number(options.size);
+  $('lead').textContent=(reveal?'가림판을 밀면 ':'빈칸에 조각을 놓으면 ')+icon().subject+' 완성됩니다.';
+  $('modeHint').textContent=reveal?'가운데까지 칠한 밑그림을 흰 종이로 덮습니다. 잡기 어려울 때 가림판을 밀어 그림을 드러냅니다.':'가운데가 빈 그림판과 검은 조각을 씁니다. 종이 대신 같은 색의 블록을 쓸 수도 있습니다.';
+  $('scaleHint').textContent='그림판의 가로세로는 '+size*3+' mm입니다. 실제 물체에 맞게 종이 크기를 고르세요.';
+  $('manual').textContent='종이에 가로세로 아홉 칸씩 그립니다. 작은 칸 한 변은 '+size/3+' mm로 잡거나, 쓸 물체의 한 변을 셋으로 나눠 정합니다.';
+  $('manual2').textContent=reveal?'모눈 그림처럼 가운데까지 칠합니다. 흰 종이로 중앙의 가로세로 세 칸을 덮고, 가림판을 밀면 그림이 드러납니다.':'모눈에서 검은 부분만 칠합니다. 가운데 가로세로 세 칸을 채울 검은 정사각형을 따로 만듭니다.';
+  $('piecePrint').textContent=reveal?'가림판 인쇄':'조각 인쇄';
+  $('pieceSave').textContent=reveal?'가림판 PNG 저장':'조각 PNG 저장';
+  preview();paper('board');paper('piece');
+}
+document.querySelectorAll('[data-key]').forEach(group=>{
+  group.querySelectorAll('button').forEach(btn=>btn.onclick=()=>{
+    options[group.dataset.key]=btn.dataset.value;
+    group.querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',String(b===btn)));
+    completed=false;update();
+  });
+});
+$('toggle').onclick=()=>{completed=!completed;grid=false;preview()};
+$('grid').onclick=()=>{grid=!grid;completed=false;preview()};
+$('draw').onclick=()=>{grid=true;completed=false;preview();$('image').scrollIntoView({block:'center'});$('grid').focus({preventScroll:true})};
+for(const [id,pages] of [['both','both'],['boardPrint','board'],['piecePrint','piece']]){
+  $(id).onclick=()=>{
+    document.body.dataset.print=pages;
+    try{window.print()}catch{$('status').textContent='인쇄 창이 열리지 않으면 PNG를 받아 A4 크기로 인쇄하세요.'}
+  };
+}
+window.addEventListener('afterprint',()=>delete document.body.dataset.print);
+// PNG pHYs: 12 pixels per millimetre. Keep the PNG scale consistent with the A4 print sheet.
+async function pngFile(canvas){
+  const blob=await new Promise(resolve=>canvas.toBlob(resolve,'image/png'));
+  if(!blob)throw Error();
+  const bytes=new Uint8Array(await blob.arrayBuffer()),view=new DataView(bytes.buffer);
+  const chunk=new Uint8Array(21),d=new DataView(chunk.buffer);
+  d.setUint32(0,9);chunk.set([112,72,89,115],4);d.setUint32(8,12000);d.setUint32(12,12000);chunk[16]=1;
+  let crc=0xffffffff;
+  for(const b of chunk.subarray(4,17)){crc^=b;for(let bit=0;bit<8;bit++)crc=(crc>>>1)^((crc&1)?0xedb88320:0)}
+  d.setUint32(17,crc^0xffffffff);
+  const content=[bytes.subarray(0,33),chunk];
+  for(let pos=33;pos+12<=bytes.length;){
+    const end=pos+12+view.getUint32(pos);
+    if(view.getUint32(pos+4)!==0x70485973)content.push(bytes.subarray(pos,end));
+    pos=end;
+  }
+  return new Blob(content,{type:'image/png'});
+}
+for(const key of ['board','piece']){
+  const button=$(key+'Save');
+  button.onclick=async()=>{
+    resetLink();const token=version;
+    button.disabled=true;$('status').textContent='인쇄용 PNG를 만들고 있습니다.';
+    try{
+      const blob=await pngFile($(key+'Page'));
+      if(token!==version)return;
+      link=URL.createObjectURL(blob);
+      const kind=key==='board'?'그림판':isReveal()?'가림판':'조각';
+      const a=$('again');
+      a.href=link;a.download=icon().name+'_'+(isReveal()?'밀기':'놓기')+'_'+options.size+'mm_'+kind+'.png';
+      $('result').src=link;$('saved').hidden=false;
+      $('status').textContent=kind+' PNG를 만들었습니다. 인쇄 배율은 눈금으로 확인하세요.';
+      a.click();
+    }catch{if(token===version)$('status').textContent='PNG를 만들지 못했습니다. 인쇄 기능이나 모눈을 이용하세요.'}
+    finally{button.disabled=false}
+  };
+}
+update();
+</script>
+</body>
+</html>

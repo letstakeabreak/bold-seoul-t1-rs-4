@@ -1,0 +1,403 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; media-src blob:; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<title>로봇팔 시연 전후 장면 비교와 포스터용 사진 저장 | BOLD SEOUL T1 실물 검증 도구</title>
+<meta name="description" content="같은 자리에서 촬영한 영상이나 두 장의 사진을 기기 안에서 엽니다. 시연 전후 화면에서 직접 물체를 선택하고 위치 차이를 비교합니다. 사진을 포스터용 JPG와 PNG로 저장할 수 있습니다. 파일은 서버에 보내거나 기기에 자동 저장하지 않습니다.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48'%3E%3Crect width='48' height='48' rx='12' fill='%230B65DF'/%3E%3Cpath d='M8 12h32v24H8zM24 12v24' fill='none' stroke='white' stroke-width='3'/%3E%3Ccircle cx='15' cy='28' r='4' fill='white'/%3E%3Ccircle cx='33' cy='21' r='4' fill='white'/%3E%3C/svg%3E">
+<style>
+:root{color-scheme:light;--paper:#fff;--s:#f5f5f7;--ink:#1f2123;--muted:#6e6e73;--line:#e5e5e7;--blue:#0b65df;--hover:#0a58c2;--font:"SF Pro Text","SF Pro",-apple-system,BlinkMacSystemFont,"Pretendard Variable",Pretendard,"Apple SD Gothic Neo",sans-serif}
+*,*::before,*::after{box-sizing:border-box;word-break:keep-all;overflow-wrap:break-word}
+[hidden]{display:none!important}
+body{margin:0;background:var(--paper);color:var(--ink);font:400 17px/1.6 var(--font);letter-spacing:-.015em}
+main{max-width:1080px;margin:auto;padding:48px 0 64px}
+h1,h2,p,figure{margin:0}
+h1,h2{font-family:"SF Pro Display",var(--font);text-wrap:balance}
+h1{font-size:40px;font-weight:700;line-height:1.25;letter-spacing:-.03em}
+h2{font-size:24px;font-weight:600;line-height:1.35;letter-spacing:-.02em}
+p{max-width:640px}p+p,h1+p,h2+p{margin-top:8px}
+small,.meta{display:block;font-size:14px;line-height:1.45;color:var(--muted);margin-top:8px;overflow-wrap:anywhere}
+header,.actions,.row{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+header,.row{justify-content:space-between}
+section{margin-top:48px}
+.actions{margin-top:16px}
+button,input,textarea{font:inherit;color:inherit;letter-spacing:inherit;appearance:none;-webkit-appearance:none}
+button{display:inline-flex;align-items:center;justify-content:center;cursor:pointer;background:var(--s);min-height:48px;min-width:48px;text-align:center;line-height:1.35;font-weight:600;padding:8px 24px;border:0;border-radius:999px;transition:background-color .2s ease-out,color .2s ease-out}
+button:hover:not(:disabled){background:var(--line)}
+button:active:not(:disabled){color:var(--hover)}
+button:disabled{color:var(--muted);cursor:default}
+button.primary:not(:disabled){color:var(--paper);background:var(--blue)}
+button.primary:hover:not(:disabled){background:var(--hover)}
+button.link{background:transparent;color:var(--blue);padding:8px}
+button.link:disabled{color:var(--muted)}
+button.link:hover:not(:disabled){background:transparent;color:var(--hover);text-decoration:underline}
+:focus-visible{outline:2px solid var(--blue);outline-offset:4px}
+button[aria-pressed="true"]{color:var(--blue);background:var(--s);text-decoration:underline;text-underline-offset:4px}
+#feedback:empty{display:none}#feedback{margin-top:16px;font-weight:500}
+#feedback[role="alert"]{color:var(--ink)}
+.pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:24px;align-items:start}
+figure{min-width:0}
+.photo-box,.movie-box,.example{background:var(--s);border-radius:18px;padding:20px;display:flex;align-items:center;justify-content:center;margin-top:16px;overflow:visible}
+.photo-box{min-height:128px}
+.shot{display:block;position:relative;line-height:0;width:fit-content;max-width:100%;padding:0;min-width:0;min-height:0;border-radius:8px;cursor:crosshair;touch-action:manipulation}
+canvas,video{display:block;max-width:100%;width:auto;height:auto;max-height:400px;border-radius:8px}
+video{max-height:320px}
+.dot{display:block;position:absolute;pointer-events:none;transform:translate(-50%,-50%);width:24px;height:24px;border-radius:50%;border:4px solid var(--blue);outline:2px solid var(--paper);background:transparent}
+.dot::after{content:"";display:block;width:4px;height:4px;background:var(--paper);position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);border-radius:50%}
+.actions.compact>button{padding:8px 16px}
+.actions.compact{gap:8px;margin-top:8px}
+.preview{width:100%;height:auto;max-width:640px}
+.example{padding:24px;display:block;margin-top:32px}
+.example svg{display:block;margin:0 auto}
+.example p{margin:16px auto 0;text-align:left}
+#time,#delta,.pos{font-variant-numeric:tabular-nums}
+#time{font-weight:600}
+#movie-ctrl{max-width:800px;margin:16px auto 0}
+#movie-ctrl .actions{margin-top:0}
+#bar{width:100%;height:48px;display:block;margin:0;cursor:pointer;border-radius:12px;background:transparent;touch-action:pan-y}
+#bar::-webkit-slider-runnable-track{height:8px;border-radius:8px;background:linear-gradient(90deg,var(--blue) var(--at,0%),var(--line) var(--at,0%))}
+#bar::-webkit-slider-thumb{appearance:none;width:24px;height:24px;border-radius:50%;background:var(--blue);border:2px solid var(--paper);margin-top:-8px}
+#bar::-moz-range-track{height:8px;border-radius:8px;background:var(--line)}
+#bar::-moz-range-progress{background:var(--blue);height:8px;border-radius:8px}
+#bar::-moz-range-thumb{width:24px;height:24px;background:var(--blue);border:2px solid var(--paper);border-radius:50%}
+#bar:disabled{opacity:.5;cursor:default}
+#ack{display:flex;align-items:center;gap:12px;cursor:pointer;min-height:48px;margin:8px 0;max-width:640px}
+#locked{flex:0 0 24px;width:24px;height:24px;border:1px solid var(--muted);border-radius:8px;display:grid;place-items:center;cursor:pointer;margin:0;background:var(--paper)}
+#locked:checked{background:var(--blue);border-color:var(--blue)}
+#locked:checked::before{content:"";width:8px;height:12px;border-bottom:2px solid var(--paper);border-right:2px solid var(--paper);transform:translateY(-2px) rotate(45deg)}
+#delta{font-size:19px;line-height:1.6;font-weight:600;margin:8px 0}
+#review{margin-top:32px}
+#review label{display:block;font-weight:600}
+textarea{display:block;border:1px solid var(--line);width:100%;max-width:640px;border-radius:12px;margin:8px 0 16px;padding:12px 16px;resize:vertical;min-height:96px;background:var(--paper)}
+textarea::placeholder{color:var(--muted)}
+#confirm{border:0;border-radius:18px;background:var(--paper);color:var(--ink);padding:24px;width:calc(100% - 32px);max-width:400px}
+#veil{position:fixed;inset:0;display:grid;place-items:center;z-index:2;background:rgba(31,33,35,.4);overflow:auto}
+#confirm .actions{justify-content:flex-end}
+footer{border-top:1px solid var(--line);padding-top:24px;margin-top:48px}
+@media(max-width:1144px){main{padding-inline:32px}}
+@media(max-width:767px){body{font-size:16px}main{padding:24px 16px 48px}header{gap:4px}h1{font-size:28px}h2{font-size:20px}.pair{grid-template-columns:1fr;gap:32px}.example{padding:16px}section{margin-top:32px}button{padding-inline:16px}.actions.compact>button{padding-inline:12px}#movie-ctrl>.row{align-items:start}.row{gap:8px}#time{width:100%;margin-bottom:8px}#delta{font-size:17px}.movie-box{padding:8px}.photo-box{padding:20px}#review{margin-top:24px}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<main>
+<header><h1>시연 전후 비교</h1><button id="reset" class="link" hidden>처음부터</button></header>
+<p style="margin-top:8px">같은 구도로 찍은 영상 한 편이나 사진 두 장을 고르세요.</p>
+<div class="actions">
+  <button id="pickVideo" class="primary">영상 고르기</button>
+  <button id="pickPhotos">사진 두 장 고르기</button>
+</div>
+<input id="videoFile" type="file" accept="video/mp4,video/webm,video/quicktime,video/x-m4v,.mp4,.webm,.mov,.m4v" hidden>
+<input id="photoFiles" type="file" multiple accept="image/jpeg,image/png,image/webp,.jpg,.jpeg,.png,.webp" hidden>
+<p class="meta">브라우저에서 재생 가능한 영상 또는 JPG, PNG, WebP 사진을 사용합니다.</p>
+<p id="feedback" role="status" aria-live="polite"></p>
+<div class="example" id="intro">
+<svg class="preview" viewBox="0 0 640 150" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
+  <g fill="#fff"><rect width="312" height="150" rx="12"/><rect x="328" width="312" height="150" rx="12"/></g>
+  <g fill="none" stroke="#6e6e73" stroke-width="2"><path d="M24 120H288 M352 120H616"/><path stroke-dasharray="6 6" d="M156 16V132 M484 16V132"/></g>
+  <g fill="#f5f5f7" stroke="#1f2123" stroke-width="3"><rect x="64" y="70" width="50" height="50" rx="8"/><rect x="519" y="70" width="50" height="50" rx="8"/></g>
+  <g fill="none" stroke="#0b65df" stroke-width="4"><circle cx="89" cy="95" r="12"/><circle cx="544" cy="95" r="12"/></g>
+  <g fill="#0b65df"><circle cx="89" cy="95" r="3"/><circle cx="544" cy="95" r="3"/></g>
+</svg>
+<p>사용 예시입니다. 두 화면에서 같은 물체의 중심을 누르면 위치를 비교할 수 있습니다.</p>
+</div>
+<section id="film" hidden>
+  <h2>장면 선택</h2>
+  <p>재생을 멈추고 원하는 시점을 고르세요. 전후 장면은 다시 지정할 수 있습니다.</p>
+  <div id="movie-ctrl">
+    <div class="movie-box" id="player"></div>
+    <input type="range" id="bar" min="0" max="1" step="0.01" value="0" aria-label="영상 재생 위치">
+    <div class="row">
+      <div id="time"></div>
+      <div class="actions compact">
+        <button id="play">재생</button><button id="back">0.1초 전</button><button id="next">0.1초 뒤</button>
+      </div>
+    </div>
+    <div class="actions compact" style="margin-top:16px">
+      <button id="capture0" class="primary">시연 전으로 지정</button>
+      <button id="capture1">시연 후로 지정</button>
+    </div>
+    <small id="picked" role="status"></small>
+  </div>
+</section>
+<section id="compare" hidden>
+  <div class="row"><h2>같은 물체의 중심을 누르세요</h2><button id="swap" class="link">순서 바꾸기</button></div>
+  <p>키보드는 사진을 선택한 뒤 방향키로 표시를 옮깁니다. 저장한 사진에는 표시가 남지 않습니다.</p>
+  <div id="pair" class="pair" style="margin-top:24px"></div>
+</section>
+<section id="result" hidden>
+  <h2>화면에서 본 변화</h2>
+  <p id="rule"></p>
+  <label id="ack" hidden><input id="locked" type="checkbox">촬영 위치와 화각, 화면 구도가 같습니다.</label>
+  <div id="delta" aria-live="polite"></div>
+  <p>두 장면만으로는 연속 동작이나 성공 여부, 실제 이동 거리와 원인을 알 수 없습니다.</p>
+  <div id="review">
+    <label for="memo">직접 관찰한 내용</label>
+    <textarea id="memo" rows="2" maxlength="1200" placeholder="눈으로 본 변화와 판단할 수 없던 점을 구분해 적으세요."></textarea>
+    <button id="export">관찰 기록 저장</button>
+    <small id="saved" role="status"></small>
+  </div>
+</section>
+<footer><p>파일은 이 기기에서만 엽니다. 창을 닫거나 새로고침하면 작업 내용이 사라집니다.</p>
+<p>공개할 사진에 얼굴이나 이름, 비공개 화면이 없는지 확인하세요.</p></footer>
+</main>
+<div id="veil" hidden><div id="confirm" role="dialog" aria-modal="true" aria-labelledby="ask" aria-describedby="why"><h2 id="ask">작업을 바꿀까요?</h2><p id="why"></p>
+<div class="actions"><button id="stay">취소</button><button id="proceed" class="primary">계속하기</button></div></div></div>
+<script>
+'use strict';
+const el=id=>document.getElementById(id);
+const names=['시연 전','시연 후'];
+let shots=[null,null], movie=null, active=false, staleMemo=false;
+function status(msg,error=false){
+ const p=el('feedback');p.setAttribute('role',error?'alert':'status');p.textContent=msg||'';
+}
+function ask(title,body,yes){
+ const target=document.activeElement, main=document.querySelector('main'), veil=el('veil');
+ el('ask').textContent=title;el('why').textContent=body;el('proceed').textContent=yes;
+ main.inert=true;veil.hidden=false;el('stay').focus();
+ return new Promise(resolve=>{
+   function finish(choice){
+     veil.hidden=true;main.inert=false;
+     el('stay').onclick=el('proceed').onclick=veil.onkeydown=null;
+     if(target&&target.isConnected)target.focus({preventScroll:true});
+     resolve(choice);
+   }
+   el('stay').onclick=()=>finish(false);el('proceed').onclick=()=>finish(true);
+   veil.onkeydown=e=>{
+     if(e.key==='Escape'){e.preventDefault();finish(false)}
+     if(e.key==='Tab'){e.preventDefault();el(document.activeElement===el('stay')?'proceed':'stay').focus()}
+   };
+ });
+}
+function time(s){
+ const n=Math.round(Math.max(0,s)*100);
+ return String(Math.floor(n/6000)).padStart(2,'0')+':'+String(Math.floor(n/100)%60).padStart(2,'0')+'.'+String(n%100).padStart(2,'0');
+}
+function updateTime(){
+ if(!movie)return;
+ const v=movie,t=v.currentTime,d=v.duration;
+ el('time').textContent=time(t)+' / '+time(d);
+ el('bar').value=t; el('bar').style.setProperty('--at',(100*t/d)+'%');
+ el('bar').setAttribute('aria-valuetext',time(t)+' 지점, 전체 '+time(d));
+ el('play').textContent=v.paused?'재생':'일시정지';
+ el('back').disabled=t<=0;el('next').disabled=t>=d;
+ [0,1].forEach(i=>el('capture'+i).disabled=active||v.seeking||v.readyState<2||!v.paused);
+}
+function stopVideo(v){
+ if(!v)return;
+ v.pause(); const url=v.getAttribute('src');v.removeAttribute('src');v.load();v.remove();if(url)URL.revokeObjectURL(url);
+}
+function discard(){
+ const prev=movie;movie=null;stopVideo(prev);shots=[null,null];staleMemo=false;el('memo').value='';el('locked').checked=false;el('saved').textContent='';el('picked').textContent='';
+}
+function setBusy(b){
+ active=b;['pickVideo','pickPhotos','reset','swap','play','bar'].forEach(id=>el(id).disabled=b);updateTime();
+}
+function loadVideo(file){
+ return new Promise((resolve,reject)=>{
+  const v=document.createElement('video');
+  v.muted=true;v.playsInline=true;v.preload='auto';v.setAttribute('aria-label','선택한 원본 영상');
+  const fail=()=>{clearTimeout(timer);v.onloadeddata=v.onerror=null;stopVideo(v);reject(new Error('video'))};
+  const timer=setTimeout(fail,15000);
+  v.onloadeddata=()=>{
+    if(!v.videoWidth||!v.videoHeight||!Number.isFinite(v.duration)||v.duration<=0){fail();return;}
+    clearTimeout(timer);v.onloadeddata=v.onerror=null;resolve(v);
+  };
+  v.onerror=fail;v.src=URL.createObjectURL(file);v.load();
+ });
+}
+function installVideo(v){
+ movie=v;el('player').replaceChildren(v);
+ el('bar').max=String(v.duration);
+ for(const ev of ['loadeddata','canplay','seeked','seeking','pause','play','timeupdate','ended'])v.addEventListener(ev,updateTime);
+ v.addEventListener('error',()=>{if(v===movie)status('영상 재생에 실패했습니다. 다른 형식으로 저장한 뒤 다시 고르세요.',true);});
+ updateTime();
+}
+function frame(src,w,h,t=null){
+ if(!w||!h)throw new Error('size');
+ const scale=Math.min(1,4096/Math.max(w,h),Math.sqrt(12000000/(w*h)));
+ const c=document.createElement('canvas');c.width=Math.max(1,Math.round(w*scale));c.height=Math.max(1,Math.round(h*scale));
+ const ctx=c.getContext('2d',{alpha:false});if(!ctx)throw new Error('canvas');
+ ctx.fillStyle='#fff';ctx.fillRect(0,0,c.width,c.height);ctx.drawImage(src,0,0,c.width,c.height);
+ return {c,w,h,t,point:null};
+}
+async function loadPhoto(file){
+ if(!/^(image\/(jpeg|png|webp))$/i.test(file.type)&&!(file.type===''&&/\.(jpe?g|png|webp)$/i.test(file.name)))throw new Error('photo');
+ const i=new Image(),url=URL.createObjectURL(file);i.src=url;
+ try{await i.decode();return frame(i,i.naturalWidth,i.naturalHeight)}finally{URL.revokeObjectURL(url)}
+}
+async function choose(input,video){
+ const files=Array.from(input.files);input.value='';
+ if(!files.length||active)return;
+ if(files.length!==(video?1:2)){status('전후 사진을 한 번에 두 장만 선택하세요.',true);return}
+ if(movie)movie.pause();
+ if((movie||shots.some(Boolean))&&!await ask('다른 원본을 열까요?','기존 장면과 관찰 기록이 사라집니다. 원본 파일은 그대로 남습니다.','원본 바꾸기'))return;
+ setBusy(true);status('파일을 여는 중입니다.');
+ try{
+   const v=video?await loadVideo(files[0]):null;
+   const photos=video?null:[await loadPhoto(files[0]),await loadPhoto(files[1])];
+   discard();if(v)installVideo(v);else shots=photos;
+   render();
+   status(video?'':'사진의 순서가 다르면 순서를 바꾸세요.');
+   const section=el(video?'film':'compare');
+   if(video||section.getBoundingClientRect().top>innerHeight/2)window.scrollTo(0,Math.max(0,section.offsetTop-16));
+   if(video)await new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(done)));
+ }catch{
+   status(video?'영상을 읽지 못했습니다. 기기에서 재생 가능한 MP4나 WebM 파일을 골라 주세요.':'사진을 읽지 못했습니다. JPG, PNG 또는 WebP 사진 두 장을 다시 골라 주세요.',true)
+ }finally{setBusy(false)}
+}
+el('pickVideo').onclick=()=>el('videoFile').click();el('pickPhotos').onclick=()=>el('photoFiles').click();
+el('photoFiles').onchange=e=>choose(e.target,false);el('videoFile').onchange=e=>choose(e.target,true);
+el('reset').onclick=async()=>{
+ if(movie)movie.pause();
+ if(await ask('처음부터 시작할까요?','화면의 두 장면과 관찰 기록을 비웁니다. 원본 파일은 그대로 남습니다.','작업 비우기')){
+  discard();render();status('');el('pickVideo').focus();
+ }
+};
+el('play').onclick=async()=>{
+ if(!movie)return;
+ if(!movie.paused){movie.pause();return}
+ try{await movie.play()}catch{status('재생할 수 없습니다. 브라우저가 지원하는 영상을 다시 골라 주세요.',true)}
+};
+function seek(t){
+ if(!movie)return;movie.pause();movie.currentTime=Math.min(movie.duration,Math.max(0,t));updateTime();
+}
+el('bar').oninput=e=>seek(Number(e.target.value));
+el('back').onclick=()=>seek(movie.currentTime-.1);
+el('next').onclick=()=>seek(movie.currentTime+.1);
+document.addEventListener('visibilitychange',()=>{if(document.hidden&&movie)movie.pause()});
+function resetDecision(){staleMemo=!!el('memo').value.trim();el('saved').textContent=staleMemo?'화면이 바뀌었습니다. 저장 전에 관찰 내용과 대조하세요.':'';}
+async function capture(i){
+ const v=movie;if(!v||v.seeking||!v.paused||v.readyState<2)return;
+ let taken;
+ try{taken=frame(v,v.videoWidth,v.videoHeight,v.currentTime)}catch{status('이 장면을 읽지 못했습니다. 다른 시점에서 다시 시도하세요.',true);return}
+ if(shots[i]&&!await ask(names[i]+' 장면을 바꿀까요?','기존 위치 표시를 지우고 새 장면으로 바꿉니다.','장면 바꾸기'))return;
+ shots[i]=taken;el('locked').checked=false;resetDecision();render();el('picked').textContent=names[i]+' 장면을 '+time(taken.t)+' 지점으로 지정했습니다.';
+}
+[0,1].forEach(i=>el('capture'+i).onclick=()=>capture(i));
+el('swap').onclick=()=>{shots.reverse();el('locked').checked=false;resetDecision();render();el('picked').textContent='';status('두 장면의 순서를 바꿨습니다.')};
+function canCompare(){
+ if(!shots.every(Boolean))return '전후 장면을 모두 지정하세요.';
+ const [a,b]=shots;
+ if(a.w*b.h!==b.w*a.h)return '두 원본의 화면 비율이 다릅니다. 사진은 볼 수 있지만 위치 차이는 계산하지 않습니다.';
+ if(a.t!==null&&Math.round(a.t*100)>=Math.round(b.t*100))return '시연 후 장면은 시연 전보다 나중이어야 합니다. 재생 위치나 순서를 바꾸세요.';
+ return '';
+}
+function coordinates(shot){
+ if(!shot.point)return '물체의 중심을 선택하세요.';
+ return '왼쪽에서 '+(shot.point.x*100).toFixed(1)+'%, 위에서 '+(shot.point.y*100).toFixed(1)+'%';
+}
+function difference(){
+ if(canCompare()||!el('locked').checked||!shots.every(s=>s.point))return '';
+ const [a,b]=shots.map(s=>s.point);
+ const x=Number(((b.x-a.x)*100).toFixed(1)),y=Number(((b.y-a.y)*100).toFixed(1));
+ return [(x===0?'가로 차이 0.0%':(x>0?'오른쪽으로 ':'왼쪽으로 ')+'화면 너비의 '+Math.abs(x).toFixed(1)+'%'),
+ (y===0?'세로 차이 0.0%':(y>0?'아래로 ':'위로 ')+'화면 높이의 '+Math.abs(y).toFixed(1)+'%')].join(', ');
+}
+function refresh(){
+ const blocked=canCompare();
+ el('rule').textContent=blocked||'사진 속 같은 물체를 표시한 뒤 촬영 조건을 확인하세요.';
+ el('ack').hidden=!!blocked;
+ if(blocked)el('locked').checked=false;
+ const valid=!blocked&&el('locked').checked;
+ el('delta').textContent=valid?(difference()||'두 사진에서 물체의 중심을 모두 선택하세요.'):'';
+ shots.forEach((s,i)=>{
+  if(!s)return;
+  const pt=s.point;
+  const marker=el('mark'+i);marker.hidden=!pt;
+  if(pt){marker.style.left=pt.x*100+'%';marker.style.top=pt.y*100+'%'}
+  el('position'+i).textContent=pt?(valid?coordinates(s):'위치를 표시했습니다.'):'중심을 누르거나 방향키로 표시하세요.';
+  el('erase'+i).disabled=!pt;
+  el('shot'+i).setAttribute('aria-label',names[i]+' 물체 위치. '+el('position'+i).textContent);
+ });
+}
+el('locked').onchange=()=>{resetDecision();refresh()};
+function move(s,x,y){
+ s.point={x:Math.min(1,Math.max(0,x)),y:Math.min(1,Math.max(0,y))};resetDecision();refresh();
+}
+function add(parent,tag,txt,cls){
+ const n=document.createElement(tag);if(cls)n.className=cls;if(txt)n.textContent=txt;parent.append(n);return n;
+}
+function action(parent,label,handler,id){
+ const btn=add(parent,'button',label);btn.onclick=handler;if(id)btn.id=id;return btn;
+}
+function displayShot(s,i){
+ const fig=add(el('pair'),'figure');
+ const cap=add(fig,'figcaption');
+ add(cap,'strong',names[i]+(s&&s.t!==null?'  '+time(s.t):''));
+ if(!s){const empty=add(fig,'div',null,'photo-box');add(empty,'p',names[i]+' 장면을 지정하세요.');return;}
+ const box=add(fig,'div',null,'photo-box');
+ const btn=add(box,'button',null,'shot');btn.id='shot'+i;
+ btn.append(s.c);
+ const dot=add(btn,'span',null,'dot');dot.id='mark'+i;dot.setAttribute('aria-hidden','true');
+ btn.onclick=e=>{
+   if(e.detail===0){if(!s.point)move(s,.5,.5);return}
+   const r=s.c.getBoundingClientRect();
+   if(r.width>0&&r.height>0)move(s,(e.clientX-r.left)/r.width,(e.clientY-r.top)/r.height);
+ };
+ btn.onkeydown=e=>{
+   const delta={ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,-1],ArrowDown:[0,1]}[e.key];
+   if(!delta)return;e.preventDefault();const cur=s.point||{x:.5,y:.5},step=e.shiftKey ? .05 : .005;move(s,cur.x+delta[0]*step,cur.y+delta[1]*step);
+ };
+ const row=add(fig,'div',null,'row');
+ const pos=add(row,'span',null,'pos');pos.id='position'+i;pos.setAttribute('aria-live','polite');
+ action(row,'표시 지우기',()=>{s.point=null;resetDecision();refresh();btn.focus()},'erase'+i).className='link';
+ const bar=add(fig,'div',null,'actions compact');
+ for(const kind of ['jpg','png'])action(bar,kind.toUpperCase()+' 저장',e=>saveImage(i,kind,e.currentTarget),'save'+i+kind);
+ const info=add(fig,'small',s.c.width+' × '+s.c.height+' 픽셀'+(s.c.width!==s.w||s.c.height!==s.h?'로 축소한 사진입니다.':''));
+ info.id='imageInfo'+i;info.setAttribute('role','status');
+}
+function render(){
+ const pair=el('pair'),any=shots.some(Boolean),both=shots.every(Boolean);
+ el('film').hidden=!movie;el('intro').hidden=any||!!movie;el('compare').hidden=!any;el('result').hidden=!both;el('reset').hidden=!any&&!movie;
+ el('swap').hidden=!both;
+ el('pickVideo').classList.toggle('primary',!movie&&!any);
+ el('capture0').classList.toggle('primary',!shots[0]);
+ el('capture1').classList.toggle('primary',!!shots[0]&&!shots[1]);
+ el('export').classList.toggle('primary',both);
+ pair.replaceChildren();if(any)shots.forEach(displayShot);
+ refresh();updateTime();
+}
+function save(blob,name){
+ if(!blob||!blob.size)throw new Error('empty');
+ const link=document.createElement('a'),u=URL.createObjectURL(blob);
+ link.href=u;link.download=name;document.body.append(link);link.click();link.remove();
+ setTimeout(()=>URL.revokeObjectURL(u),30000);
+}
+function saveImage(i,kind,btn){
+ const s=shots[i],msg=el('imageInfo'+i);btn.disabled=true;msg.textContent='사진을 만드는 중입니다.';
+ try{
+ s.c.toBlob(blob=>{
+   try{
+     const file=(i?'after':'before')+(s.t===null?'':'-'+Math.round(1000*s.t)+'ms')+'.'+kind;
+     save(blob,file);
+     msg.textContent=file+' 저장을 요청했습니다. 다운로드 목록을 확인하세요.';
+   }catch{msg.textContent='저장할 수 없습니다. 파일을 새 창에서 열거나 다른 형식으로 저장하세요.'}
+   finally{btn.disabled=false}
+ },kind==='jpg'?'image/jpeg':'image/png',.94);
+ }catch{msg.textContent='저장할 수 없습니다. 브라우저에서 이 파일을 직접 여세요.';btn.disabled=false}
+}
+const secretMemo=/(?:dl_(?:live|test)_|sk-|github_pat_|gh[pousr]_)[\w-]{7,}|https?:\/\/\S+[?&#](?:pk|tk|token|secret|key|edit)=\S+/i;
+el('memo').onpaste=e=>{if(secretMemo.test(e.clipboardData?.getData('text/plain')||'')){e.preventDefault();el('saved').textContent='비공개 키나 주소는 붙여 넣을 수 없습니다.'}};
+el('memo').oninput=()=>{
+ staleMemo=false;const box=el('memo'),blocked=secretMemo.test(box.value);
+ if(blocked)box.value=box.value.replace(new RegExp(secretMemo.source,'ig'),'');
+ el('saved').textContent=blocked?'비공개 키나 주소를 제거했습니다.':'';
+};
+el('export').onclick=async()=>{
+ if(secretMemo.test(el('memo').value)){el('saved').textContent='비공개 정보를 지우고 저장하세요.';return}
+ if(staleMemo&&!await ask('관찰 내용이 맞나요?','기록을 입력한 뒤 장면이나 표시가 바뀌었습니다. 새 화면에도 설명이 맞을 때만 저장하세요.','그대로 저장'))return;
+ const d=difference();
+ const lines=['로봇팔 시연 전후 관찰 기록',...shots.map((s,i)=>names[i]+(s.t!==null?' 영상 재생 위치 '+time(s.t):' 사진')+', 원본 '+s.w+' × '+s.h+' 픽셀'+(d?'\n선택 위치는 '+coordinates(s):'')),
+  d?'같은 구도라고 사용자가 확인했습니다. 두 표시의 화면상 차이는 '+d+'입니다.':(canCompare()||'촬영 구도 확인 또는 위치 표시가 끝나지 않아 좌표를 비교하지 않았습니다.'),
+  '관찰자가 작성한 내용',el('memo').value.trim()||'기록하지 않았습니다.',
+  '전후 장면만으로는 실제 이동 거리, 연속 동작, 과제 성공이나 원인을 판단할 수 없습니다.'];
+ try{save(new Blob([lines.join('\n\n')+'\n'],{type:'text/plain;charset=utf-8'}),'scene-notes.txt');staleMemo=false;el('saved').textContent='관찰 기록 저장을 요청했습니다. 다운로드 목록을 확인하세요.'}
+ catch{el('saved').textContent='저장할 수 없습니다. 관찰 내용을 복사해 따로 보관하세요.'}
+};
+render();
+</script>
+</body>
+</html>

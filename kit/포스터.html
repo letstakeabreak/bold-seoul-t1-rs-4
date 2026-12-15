@@ -1,0 +1,434 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src blob: data:; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<title>랄프톤 Physical 트랙 1 로봇팔 시연 포스터 만들기 | BOLD SEOUL 2026</title>
+<meta name="description" content="실물 로봇팔의 시연 사진과 작동 기록을 한 화면에 담습니다. 문제와 해결 방법, Codex의 역할과 검증 결과를 입력하고 실제 사진의 비율을 유지한 가로 포스터를 저장합니다. 사진과 입력 내용은 외부로 전송하지 않습니다.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect x='1' y='4' width='30' height='24' rx='5' fill='%230B65DF'/%3E%3Cpath fill='white' d='M5 9h12v14H5zM20 9h8v3h-8zM20 15h8v2h-8zM20 20h6v2h-6z'/%3E%3C/svg%3E">
+<style>
+:root{--ink:#1f2123;--blue:#0b65df;--light:#f5f5f7;--dim:#6e6e73;--line:#e5e5e7;--font:"SF Pro Text","SF Pro",-apple-system,BlinkMacSystemFont,"Pretendard Variable",Pretendard,"Apple SD Gothic Neo",sans-serif}
+*{box-sizing:border-box;word-break:keep-all;overflow-wrap:anywhere}
+[hidden]{display:none!important}
+body{margin:0;background:#fff;color:var(--ink);font:400 17px/1.6 var(--font);letter-spacing:-.015em}
+h1,h2,p{margin:0}
+h1,h2{text-wrap:balance;font-family:"SF Pro Display",var(--font)}
+h1{font-size:40px;line-height:1.25;font-weight:700;letter-spacing:-.03em}
+h2{font-size:24px;line-height:1.35;font-weight:600;letter-spacing:-.02em}
+main{max-width:1080px;margin:auto;padding:48px 0 64px}
+.head{margin-bottom:32px}
+.head p{margin-top:8px;max-width:640px;color:var(--dim)}
+.split{display:grid;grid-template-columns:minmax(0,7fr) minmax(0,5fr);gap:48px;align-items:start}
+.view{position:sticky;top:24px;min-width:0}
+.frame{background:var(--light);padding:20px;border-radius:18px;corner-shape:squircle}
+canvas{width:100%;height:auto;display:block;aspect-ratio:16/9;border-radius:8px;background:white}
+.controls,.line,.photo,.actions,.notice,.bottom{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+.line{justify-content:space-between}
+.controls{width:100%;margin-top:16px;justify-content:space-between}
+.actions{gap:16px}
+.notice{background:var(--light);border-radius:18px;padding:16px 24px;margin:0 0 24px;justify-content:space-between}
+.notice p{flex:1 1 240px}
+fieldset{padding:0;margin:0;border:0;min-width:0}
+fieldset+fieldset{margin-top:48px}
+.field{margin-top:16px}
+label,.photo b{font-weight:600}
+.help{font-size:14px;color:var(--dim);line-height:1.45}
+label span{font-weight:400;color:var(--dim)}
+input,button,textarea,a{font:inherit;color:inherit;letter-spacing:inherit;-webkit-appearance:none;appearance:none}
+input,textarea{background:#fff;border:1px solid var(--line);width:100%;min-width:0;padding:8px 12px;border-radius:12px;display:block;margin-top:8px}
+input{height:48px}
+textarea{resize:vertical;min-height:80px;line-height:1.6}
+::placeholder{color:var(--dim);opacity:1}
+[aria-invalid="true"]{border-color:#e0382e}
+:focus-visible{outline:2px solid var(--blue);outline-offset:2px}
+button,a{cursor:pointer;border:0;border-radius:999px;min-height:48px;display:inline-flex;align-items:center;justify-content:center;font-weight:600;padding:8px 24px;background:var(--light);transition:background-color .2s ease-out}
+button:not(:disabled):hover,a:hover{background:var(--line)}
+button:active,a:active{opacity:.75}
+button:disabled{opacity:.55;cursor:default}
+button.main{background:var(--blue);color:white}
+button.main:not(:disabled):hover{background:#0a58c2}
+button.link,a.link{background:transparent;border-radius:8px;font-weight:500;min-width:48px;color:var(--blue);padding:8px 0;text-decoration:none}
+button.link:not(:disabled):hover,a.link:hover{text-decoration:underline;background:transparent}
+.photo{min-height:64px;padding:8px 0;justify-content:space-between;border-bottom:1px solid var(--line)}
+.photo.drag{background:var(--light)}
+.photo .label{flex:1}
+.photo .label b,.photo .label span{display:block}
+.photo .label span{font-size:14px;color:var(--dim)}
+.photo .actions{gap:12px}
+#swap{margin-top:8px}
+fieldset>p{margin:8px 0}
+p.issue{margin-top:8px;font-weight:500}
+.issue:not(:empty)::before{content:'!';margin-right:8px;color:#e0382e;font-weight:700}
+#feedback{margin-top:16px}
+#remaining{margin-top:16px;font-weight:500}
+#details{margin-top:8px}
+#readyImage{margin-top:16px}
+#readyImage img{display:block;width:100%;height:auto}
+.bottom{margin-top:32px;justify-content:space-between}
+#viewLink{display:none}
+dialog{width:min(100% - 32px,1560px);padding:16px 16px 0;border:none;border-radius:18px;color:var(--ink)}
+dialog::backdrop{background:rgb(31 33 35 / .55)}
+dialog .line{margin:8px 0}
+#zoomBox{overflow:auto}#zoomHint{display:none}
+dialog img{display:block;max-width:100%;margin:auto;max-height:75vh;object-fit:contain}
+@media(min-width:1068px) and (max-width:1143px){main{padding-inline:32px}}
+@media(max-width:1067px){main{padding:32px}.split{grid-template-columns:1fr;gap:32px}.view{position:static}.head{margin-bottom:24px}#viewLink{display:inline-flex}.pair{display:grid;grid-template-columns:1fr 1fr;gap:24px}}
+@media(max-width:767px){body{font-size:16px}main{padding:24px 16px 48px}.head{margin-bottom:24px}h1{font-size:28px}h2{font-size:20px}.pair{display:block}.frame{padding:16px}.notice{padding:16px}.controls{margin-top:8px}.actions{gap:12px}.photo .actions{gap:8px}.photo .label{flex:1 1 128px}.photo button:not(.link){padding-inline:16px}.bottom{margin-top:16px}#remaining{margin-top:8px}}
+@media(max-width:767px){#zoomHint{display:block;margin-bottom:8px}dialog img{width:960px;max-width:none;max-height:none}#zoomBox{max-height:64vh}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<main>
+<div class="head">
+<h1>로봇팔 시연 포스터</h1>
+<p>실물 사진과 검증 기록을 한 장에 담습니다. 이 창을 닫으면 입력한 내용은 사라집니다.</p>
+</div>
+<noscript>이 도구를 사용하려면 자바스크립트를 지원하는 브라우저에서 파일을 열어 주세요.</noscript>
+<div id="incoming" class="notice" hidden>
+<p id="offer"></p><div class="actions"><button class="link" id="apply">빈칸 채우기</button><button class="link" id="ignore">닫기</button></div>
+</div>
+<div class="split">
+<section class="view" aria-label="포스터 미리보기" id="preview">
+<div class="frame"><canvas width="1920" height="1080" id="sheet" role="img" aria-label="포스터 미리보기">가로 16:9 시연 포스터</canvas></div>
+<div class="controls">
+<div class="actions"><button id="expand" class="link">크게 보기</button><span class="help">1920 × 1080</span></div>
+<button id="save" class="main" disabled>JPG 저장하기</button>
+</div>
+<p id="remaining" role="status"></p>
+<p id="details" class="help">사진과 문구는 이 기기에서만 처리합니다. 저장한 파일을 공식 제출 화면에 직접 첨부해 주세요.</p>
+<p id="feedback" role="status" hidden></p>
+<div id="readyImage" hidden>
+<a id="downloadAgain" download class="link">JPG 다시 받기</a>
+<p class="help">다운로드가 막힌 경우 아래 사진을 길게 누르거나 우클릭해 저장해 주세요.</p>
+<img id="backup" alt="저장용 포스터 원본">
+</div>
+</section>
+<div id="edit">
+<fieldset aria-labelledby="photoHead">
+<h2 id="photoHead">시연 사진</h2>
+<p>같은 구도에서 찍은 변경 전 사진도 있으면 함께 넣어 주세요.</p>
+<div class="photo" data-slot="now">
+<div class="label"><b>현재 상태</b><span id="nowInfo">사진 한 장</span></div>
+<div class="actions"><button id="nowRemove" class="link" hidden aria-label="현재 사진 빼기">빼기</button><button id="nowPick" aria-label="현재 사진 고르기">사진 고르기</button></div>
+<input hidden id="nowFile" type="file" accept="image/jpeg,image/png,image/webp">
+</div>
+<div class="photo" data-slot="before">
+<div class="label"><b>변경 전</b><span id="beforeInfo">선택</span></div>
+<div class="actions"><button id="beforeRemove" class="link" hidden aria-label="변경 전 사진 빼기">빼기</button><button id="beforePick" aria-label="변경 전 사진 고르기">사진 고르기</button></div>
+<input hidden id="beforeFile" type="file" accept="image/jpeg,image/png,image/webp">
+</div>
+<div class="line"><button id="swap" class="link" hidden>사진 순서 바꾸기</button><button id="undo" class="link" hidden>사진 변경 취소</button></div>
+<p class="help">JPG, PNG, WebP 사진을 고르거나 해당 줄에 끌어 놓으세요. 얼굴과 명찰, 비공개 정보는 먼저 가려 주세요.</p>
+<p id="photoError" class="issue" role="alert"></p>
+</fieldset>
+<fieldset aria-labelledby="nameHead">
+<h2 id="nameHead">작품 소개</h2>
+<div class="pair">
+<div class="field"><label for="team">팀 이름</label><input id="team" autocomplete="off" placeholder="제출할 팀 이름"><p id="teamError" class="issue"></p></div>
+<div class="field"><label for="title">작품 이름</label><input id="title" autocomplete="off" placeholder="팀에서 정한 이름"><p id="titleError" class="issue"></p></div>
+</div>
+<div class="field"><label for="summary">해결 방법</label><textarea rows="2" id="summary" autocomplete="off" placeholder="누구를 위해 로봇팔이 무엇을 하나요?"></textarea><p id="summaryError" class="issue"></p></div>
+</fieldset>
+<fieldset aria-labelledby="evidenceHead">
+<h2 id="evidenceHead">검증 기록</h2>
+<p>현장에서 직접 확인한 사실을 한두 문장씩 적습니다.</p>
+<div class="field"><label for="problem">처음 겪은 문제</label><textarea id="problem" rows="2" placeholder="어느 조건에서 어떤 문제가 있었나요?"></textarea><p id="problemError" class="issue"></p></div>
+<div class="field"><label for="change">Codex가 맡은 일</label><textarea id="change" rows="2" placeholder="원인을 어떻게 찾고 무엇을 바꿨나요?"></textarea><p id="changeError" class="issue"></p></div>
+<div class="field"><label for="proof">검증 방법과 결과</label><textarea id="proof" rows="2" placeholder="성공 기준과 실제 시도 횟수, 결과를 적어 주세요."></textarea><p id="proofError" class="issue"></p></div>
+<div class="field"><label for="limit">남은 한계 <span>선택</span></label><textarea rows="2" id="limit" autocomplete="off" placeholder="사람이 개입했거나 실패한 조건"></textarea><p id="limitError" class="issue"></p></div>
+</fieldset>
+<div class="bottom"><button class="link" id="viewLink">미리보기로 이동</button><a class="link" href="https://ralphthon.org/physical/faq" target="_blank" rel="noreferrer noopener">공식 포스터 안내</a></div>
+<p class="help">사진과 문구는 이 도구의 편집 항목입니다. 공식 제출에는 포스터나 1분 이하 YouTube 영상 중 하나면 됩니다.</p>
+</div>
+</div>
+</main>
+<dialog id="large" aria-label="포스터 크게 보기"><p class="help" id="zoomHint">사진을 좌우로 밀어 문구를 확인하세요.</p><div id="zoomBox" tabindex="0" role="region" aria-label="포스터 확대 화면"><img id="zoom" alt="작품 포스터 확대"></div><div class="line"><span class="help" id="zoomStatus"></span><button id="close">닫기</button></div></dialog>
+<script>
+'use strict';
+const byId = id => document.getElementById(id);
+const sheet = byId('sheet'), pen = sheet.getContext('2d',{alpha:false});
+const textLabels = {team:'팀 이름',title:'작품 이름',summary:'해결 방법',problem:'처음 겪은 문제',change:'Codex가 맡은 일',proof:'검증 방법과 결과',limit:'남은 한계'};
+const keys = Object.keys(textLabels);
+const ink = '#1F2123', dim = '#6E6E73', blue = '#0B65DF', surface = '#F5F5F7';
+const fonts = '"SF Pro Display","SF Pro Text","SF Pro",-apple-system,BlinkMacSystemFont,"Pretendard Variable",Pretendard,"Apple SD Gothic Neo",sans-serif';
+const photos = {now:null,before:null};
+const busy = new Set();
+let previous = null, errors = {}, ready = false, revision = 0, saving = false, link = '', incoming;
+function value(k){return byId(k).value.replace(/\s+/gu,' ').trim()}
+function type(size,bold=600){pen.font=bold+' '+size+'px '+fonts;pen.textBaseline='middle'}
+function write(str,x,y,color=ink,align='left'){
+  pen.fillStyle=color;
+  pen.textAlign=align;
+  pen.fillText(str,x,y);
+}
+function rect(x,y,w,h,color=surface,r=18){
+  pen.fillStyle=color;
+  pen.beginPath();
+  if(pen.roundRect) pen.roundRect(x,y,w,h,r); else pen.rect(x,y,w,h);
+  pen.fill();
+}
+function wrap(text,width,n){
+  const lines=[];
+  let line='';
+  for(const word of text.split(' ')){
+    const next=line ? line+' '+word : word;
+    if(pen.measureText(next).width<=width){line=next;continue}
+    if(line){lines.push(line);line=''}
+    if(lines.length>=n || pen.measureText(word).width>width) return null;
+    line=word;
+  }
+  lines.push(line);
+  return lines;
+}
+// A block is either fully legible or flagged for editing. Do not clip accepted copy.
+function block(key,x,y,w,h,max,min,rows,bold=500,color=ink,right=false){
+  const str=value(key);
+  if(!str){
+    if(rows>1){
+      rect(x,y+8,w*.86,24,surface,8);
+      rect(x,y+52,w*.54,24,surface,8);
+    }else{
+      type(max,bold);
+      write(textLabels[key],x,y+max/2,dim,right?'right':'left');
+    }
+    return;
+  }
+  if(!errors[key]){
+    for(let size=max;size>=min;size-=2){
+      type(size,bold);
+      const lines=wrap(str,w,rows);
+      if(!lines || size+(lines.length-1)*size*1.26>h) continue;
+      lines.forEach((line,i)=>write(line,x,y+size*(.5+i*1.26),color,right?'right':'left'));
+      return;
+    }
+    errors[key]='한 화면에 맞도록 더 짧게 쓰거나 긴 단어를 나눠 주세요.';
+  }
+  type(28,600);write(textLabels[key]+' 수정 필요',x,y+16,dim,right?'right':'left');
+}
+function photo(which,x,y,w,h,caption){
+  const image=photos[which];
+  const height=caption ? h-56:h;
+  rect(x,y,w,height);
+  if(image){
+    const f=Math.min(w/image.naturalWidth,height/image.naturalHeight);
+    const iw=image.naturalWidth*f,ih=image.naturalHeight*f;
+    pen.imageSmoothingQuality='high';
+    pen.drawImage(image,x+(w-iw)/2,y+(height-ih)/2,iw,ih);
+  } else {
+    type(40);write(which==='now'?'현재 상태 사진':'변경 전 사진',x+w/2,y+height/2,dim,'center');
+  }
+  if(caption){type(32);write(caption,x,y+height+32,which==='now'?blue:ink)}
+}
+function draw(){
+  rect(0,0,1920,1080,'#fff',0);
+  block('title',64,44,1192,100,92,48,1,700);
+  type(30,600);write('T1   Zero Shot Robots',1856,62,blue,'right');
+  block('team',1856,94,552,50,38,26,1,600,ink,true);
+  block('summary',64,162,1792,68,48,32,1,500);
+  const ratio=img=>img ? img.naturalWidth/img.naturalHeight:1.5;
+  const pair=Boolean(photos.before);
+  const wide=pair && ratio(photos.now)>=1.1 && ratio(photos.before)>=1.1;
+  const items=['problem','change','proof'];
+  const hasLimit=Boolean(value('limit'));
+  if(wide){
+    const bottom=hasLimit?720:768;
+    photo('before',64,248,880,bottom-248,'변경 전');
+    photo('now',976,248,880,bottom-248,'현재 상태');
+    items.forEach((key,i)=>{
+      const x=64+608*i;
+      type(30,600);write(textLabels[key],x,bottom+36,key==='proof'?blue:dim);
+      block(key,x,bottom+72,564,hasLimit?158:183,40,30,4,600);
+    });
+  }else{
+    const area=hasLimit?672:752;
+    let width=1072;
+    if(pair){
+      const first=ratio(photos.before),second=ratio(photos.now);
+      const left=Math.round((width-24)*Math.min(.65,Math.max(.35,first/(first+second))));
+      photo('before',64,252,left,area,'변경 전');
+      photo('now',64+left+24,252,width-left-24,area,'현재 상태');
+    } else {
+      width=Math.round(Math.min(1072,Math.max(512,area*ratio(photos.now))));
+      photo('now',64,252,width,area,'');
+    }
+    const x=64+width+56;
+    items.forEach((key,i)=>{
+      const y=252+Math.floor(area/3)*i;
+      type(32,600);write(textLabels[key],x,y+20,key==='proof'?blue:dim);
+      block(key,x,y+64,1856-x,Math.floor(area/3)-72,44,30,4,600);
+    });
+  }
+  if(hasLimit){
+    type(30,600);write(textLabels.limit,64,995,dim);
+    block('limit',240,974,1616,68,34,28,1,500);
+  }
+  sheet.setAttribute('aria-label',keys.filter(k=>value(k)).map(k=>textLabels[k]+' '+(errors[k]?'수정 필요':value(k))).join('. ') || '포스터 미리보기');
+}
+function clearDownload(){
+  if(link)URL.revokeObjectURL(link);
+  link='';
+  byId('backup').removeAttribute('src');
+  byId('downloadAgain').removeAttribute('href');
+  byId('readyImage').hidden=true;
+  byId('feedback').hidden=true;
+}
+const sensitive=/(?:dl_(?:live|test)_[\w-]{7,}|[\w.+-]+@[\w.-]+\.[a-z]{2,}|(?:^|\D)01[016789][- ]?\d{3,4}[- ]?\d{4}(?!\d)|\b(?:sk-|gh[pousr]_|github_pat_|AKIA)[a-z\d_-]{12,}|https?:\/\/\S+[?&#](?:token|secret|key|edit|pk|tk)=)/i;
+function render(){
+  revision++;
+  clearDownload();
+  errors={};
+  const missing=[];
+  const slots=['now','before'];
+  for(const slot of slots){
+    const im=photos[slot];
+    byId(slot+'Info').textContent=busy.has(slot)?'사진을 읽고 있습니다.':im?im.naturalWidth+' × '+im.naturalHeight:slot==='now'?'사진 한 장':'선택';
+    byId(slot+'Remove').hidden=!im;
+    byId(slot+'Pick').textContent=im?'바꾸기':'사진 고르기';
+    byId(slot+'Pick').disabled=busy.has(slot);
+    byId(slot+'Remove').disabled=busy.size>0;
+  }
+  byId('swap').hidden=!(photos.before && photos.now);
+  byId('undo').hidden=!previous;
+  byId('undo').disabled=byId('swap').disabled=busy.size>0;
+  if(!photos.now)missing.push('현재 사진');
+  for(const key of keys){
+    const t=value(key);
+    if(!t && key!=='limit')missing.push(textLabels[key]);
+    else if(t.length>600)errors[key]='짧은 문장으로 줄여 주세요.';
+    else if(sensitive.test(t))errors[key]='연락처나 비공개 키로 보이는 글자를 지워 주세요.';
+    else if(/[\u200B-\u200F\u202A-\u202E\u2066-\u2069\uFEFF]/.test(t))errors[key]='숨은 서식 문자가 있습니다. 일반 텍스트로 다시 입력해 주세요.';
+  }
+  draw();
+  const bad=Object.keys(errors);
+  for(const key of keys){
+    byId(key+'Error').textContent=errors[key]||'';
+    byId(key).setAttribute('aria-invalid',String(Boolean(errors[key])));
+  }
+  ready=!bad.length && !missing.length && !busy.size;
+  byId('remaining').textContent=busy.size?'사진을 읽고 있습니다.':bad.length?'다음 항목을 고쳐 주세요. '+bad.map(k=>textLabels[k]).join(', '):missing.length?'편집 항목 7개 중 '+(7-missing.length)+'개 완료. 다음 항목은 '+missing[0]+'입니다.':'저장하기 전에 사진과 글의 공개 범위를 확인해 주세요.';
+  byId('save').disabled=!ready||saving;
+}
+for(const key of keys){
+  byId(key).setAttribute('aria-describedby',key+'Error');
+  byId(key).addEventListener('paste',e=>{
+    if(/dl_(?:live|test)_[\w-]{7,}/i.test(e.clipboardData?.getData('text/plain')||'')){
+      e.preventDefault();byId('remaining').textContent='비공개 키가 포함되어 붙여넣기를 막았습니다.';
+    }
+  });
+  byId(key).addEventListener('input',()=>{
+    const entry=byId(key), cleanText=entry.value.replace(/dl_(?:live|test)_[\w-]{7,}/gi,'');
+    const blocked=cleanText!==entry.value;
+    if(blocked)entry.value=cleanText;
+    render();
+    if(blocked)byId('remaining').textContent='비공개 키를 입력에서 제거했습니다.';
+  });
+}
+function changePhotos(values){
+  previous={...photos};
+  Object.assign(photos,values);
+  byId('photoError').textContent='';
+  render();
+}
+async function addPhoto(slot,file){
+  if(!file||busy.has(slot))return;
+  if(!/^image\/(jpeg|png|webp)$/i.test(file.type)){
+    byId('photoError').textContent='JPG, PNG 또는 WebP 파일을 골라 주세요. 다른 형식은 먼저 변환해 주세요.';
+    return;
+  }
+  busy.add(slot);
+  byId('photoError').textContent='';
+  render();
+  const url=URL.createObjectURL(file);
+  try{
+    const img=new Image();
+    await new Promise((resolve,reject)=>{img.onload=resolve;img.onerror=reject;img.src=url});
+    if(!img.naturalWidth||!img.naturalHeight)throw Error();
+    previous={...photos};
+    photos[slot]=img;
+  }catch{
+    byId('photoError').textContent='파일을 읽지 못했습니다. 원본을 JPG로 다시 저장한 뒤 골라 주세요.';
+  }finally{
+    URL.revokeObjectURL(url);
+    busy.delete(slot);
+    render();
+  }
+}
+for(const area of document.querySelectorAll('.photo')){
+  const slot=area.dataset.slot, picker=byId(slot+'File');
+  byId(slot+'Pick').onclick=()=>picker.click();
+  byId(slot+'Remove').onclick=()=>changePhotos({[slot]:null});
+  picker.onchange=()=>{const f=picker.files[0];picker.value='';addPhoto(slot,f)};
+  area.ondragover=e=>{e.preventDefault();area.classList.add('drag')};
+  area.ondragleave=()=>area.classList.remove('drag');
+  area.ondrop=e=>{e.preventDefault();area.classList.remove('drag');if(e.dataTransfer.files.length===1)addPhoto(slot,e.dataTransfer.files[0]);else byId('photoError').textContent='한 줄에 사진 한 장씩 넣어 주세요.'};
+}
+window.addEventListener('dragover',e=>e.preventDefault());
+window.addEventListener('drop',e=>e.preventDefault());
+byId('swap').onclick=()=>changePhotos({now:photos.before,before:photos.now});
+byId('undo').onclick=()=>{Object.assign(photos,previous);previous=null;byId('photoError').textContent='';render()};
+byId('expand').onclick=()=>{
+  byId('zoom').src=sheet.toDataURL('image/png');
+  byId('zoomStatus').textContent=ready?'저장할 포스터':'편집 중인 미리보기';
+  byId('large').showModal();
+  byId('zoomBox').scrollTo(0,0);
+};
+byId('close').onclick=()=>byId('large').close();
+byId('large').onclose=()=>byId('zoom').removeAttribute('src');
+byId('viewLink').onclick=()=>{byId('preview').scrollIntoView({block:'start'});byId('expand').focus({preventScroll:true})};
+byId('save').onclick=async()=>{
+  if(!ready||saving)return;
+  const start=revision;
+  saving=true;
+  const btn=byId('save'), status=byId('feedback');
+  clearDownload();
+  btn.disabled=true;btn.textContent='만드는 중';
+  try{
+    let out;
+    for(const quality of [.96,.91,.84,.74,.6]){
+      out=await new Promise(resolve=>sheet.toBlob(resolve,'image/jpeg',quality));
+      if(start!==revision)return;
+      if(out && out.type==='image/jpeg' && out.size<=1900000)break;
+    }
+    if(!out||out.type!=='image/jpeg'||out.size>1900000)throw Error();
+    link=URL.createObjectURL(out);
+    const anchor=byId('downloadAgain');
+    anchor.href=link;
+    anchor.download='T1_'+Array.from(value('title').replace(/[^\p{L}\p{N}_-]+/gu,'_')).slice(0,60).join('')+'_poster.jpg';
+    byId('backup').src=link;
+    byId('readyImage').hidden=false;
+    status.textContent='JPG를 만들었습니다. 파일 크기는 '+(out.size/1000000).toFixed(2)+' MB입니다.';
+    status.hidden=false;
+    anchor.click();
+  }catch{
+    status.textContent='저장용 파일을 만들지 못했습니다. 사진 크기를 줄이거나 다른 브라우저에서 열어 주세요.';
+    status.hidden=false;
+  }finally{saving=false;btn.disabled=!ready;btn.textContent='JPG 저장하기'}
+};
+const sender=window.parent!==window ? window.parent : window.opener;
+if(sender){
+  window.addEventListener('message',e=>{
+    if(e.source!==sender||!e.data||e.data.type!=='bold-poster')return;
+    incoming={};
+    for(const k of keys){
+      if(typeof e.data[k]==='string'&&e.data[k].trim()&&e.data[k].length<=10000&&!sensitive.test(e.data[k])&&!value(k))incoming[k]=e.data[k];
+    }
+    const count=Object.keys(incoming).length;
+    byId('offer').textContent=count?'현장 도구의 문구 '+count+'개를 빈칸에 가져옵니다. 기존 글과 사진은 유지합니다.':'가져올 빈 항목이 없습니다. 기존 글과 사진은 그대로입니다.';
+    byId('apply').hidden=!count;
+    byId('incoming').hidden=false;
+  });
+  byId('apply').onclick=()=>{
+    for(const [k,v] of Object.entries(incoming))if(!value(k))byId(k).value=v.replace(/\s+/gu,' ').trim();
+    byId('incoming').hidden=true;incoming=null;
+    render();
+  };
+  byId('ignore').onclick=()=>{incoming=null;byId('incoming').hidden=true};
+  sender.postMessage({type:'bold-poster-ready'},'*');
+}
+render();
+</script>
+</body>
+</html>

@@ -1,0 +1,10 @@
+*
+!.gitignore
+!README.md
+!build.py
+!package.py
+!src/
+!src/**
+!kit/
+!kit/**
+.DS_Store

@@ -1,0 +1,22 @@
+"""Build the offline field kit without reading user data or official form drafts."""
+import json, re
+from pathlib import Path
+ROOT=Path(__file__).resolve().parent
+SRC=ROOT/'src'
+KIT=ROOT/'kit'
+def read(p):
+    return p.read_text(encoding='utf-8')
+def build(private):
+    js='\n'.join(read(SRC/(key+'.js')) for key in ('checks','judge','rs','app'))
+    data={'official':read(KIT/'judge'/'공식안내.txt').strip(),'rubric':json.loads(read(KIT/'judge'/'rubric.json')),'poster':read(KIT/'포스터.html'), 'scene':read(KIT/'장면비교.html'),'brief':read(KIT/'합류_첫20분.txt'),'variant':'local' if private else 'share'}
+    content=json.dumps(data,ensure_ascii=False,separators=(',',':')).replace('<',r'\u003c').replace('>',r'\u003e').replace('&',r'\u0026')
+    args={'CSS':read(SRC/'web.css'),'SCRIPT':js,'TEAM':'<strong class="nowrap">t1-RS-4</strong>에 4명이 배정됐습니다.' if private else '자리를 찾기 어려우면 운영 데스크에 배정 코드를 보여 주세요.','FRAG':'#t1-RS-4' if private else '', 'PAYLOAD':content}
+    html=re.sub('@@([A-Z]+)@@',lambda m:args[m[1]],read(SRC/'page.html'))
+    assert '@@' not in html and '</script' not in js.lower()
+    target=ROOT.parent/'reports'/'2026-12-15_BOLD_SEOUL_T1.html' if private else KIT/'현장도구.html'
+    if not private:assert 't1-RS-4' not in html
+    target.write_text(html,encoding='utf-8')
+    print(target, target.stat().st_size)
+if __name__=='__main__':
+    build(False);build(True)
+
