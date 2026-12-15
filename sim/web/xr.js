@@ -220,7 +220,8 @@ const wristMount = new THREE.Object3D();
 wristMount.position.set(0.045, 0, -0.035); wristMount.rotation.z = Math.PI / 2;
 solid.L[5].add(wristMount); wristMount.add(camWrist);
 const rt = new THREE.WebGLRenderTarget(384, 288, { colorSpace: THREE.SRGBColorSpace });
-const panel = new THREE.Group(); panel.position.set(0.05, 0.32, 0.3); hud.add(panel);
+const SHOW_WRIST = new URLSearchParams(location.search).has('wrist');   // wrist panel off by default (?wrist to show)
+const panel = new THREE.Group(); panel.position.set(0.05, 0.32, 0.3); panel.visible = SHOW_WRIST; hud.add(panel);
 const screen = new THREE.Mesh(new THREE.PlaneGeometry(0.2, 0.15), new THREE.MeshBasicMaterial({ map: rt.texture }));
 const frameM = new THREE.Mesh(new THREE.PlaneGeometry(0.212, 0.162), glow(CYAN, 0.35)); frameM.position.z = -0.001;
 const wl = label('WRIST CAM', { size: 0.016, color: '#7dd3fc' }); wl.position.set(0, 0.095, 0);
@@ -388,7 +389,7 @@ renderer.setAnimationLoop((time, frame) => {
   const cam = renderer.xr.isPresenting ? renderer.xr.getCamera() : camDesk;
   cam.getWorldPosition(camPos);
   for (const b of billboards) b.lookAt(camPos);
-  if (frameNo++ % 2 === 0) renderWrist();
+  if (SHOW_WRIST && frameNo++ % 2 === 0) renderWrist();
   renderer.render(scene, camDesk);
   if (now - lastRateT > 1000) {
     lines.rate = `send ${sent} Hz | viz ${viz ? (now - vizAt < 1000 ? 'live' : 'stale') : 'none'}`;

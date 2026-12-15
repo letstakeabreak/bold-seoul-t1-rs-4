@@ -26,8 +26,8 @@ python sim/serve.py --xr-port 8771 --certs teleop/certs
 Open `https://<mac-ip>:8771` in the Quest browser, press Enter AR. This page also sends the controller poses to
 `teleop/server.py` (wss://<mac-ip>:8000/ws, override with `?teleop=host:port`), so use it instead of the plain
 Quest page. Life-size arm on the robot base (left X aligns it), joint dials, clutch / gripper rings, target
-marker, TCP trail, status beacons, wrist-camera panel, haptic ticks on clutch / gripper changes.
-The https port serves static files only (no logs API, no feed).
+marker, TCP trail, status beacons, haptic ticks on clutch / gripper changes.
+Wrist-camera panel is off by default (add `?wrist` to the URL to show it). The https port serves static files only.
 
 ## Views
 
