@@ -9,7 +9,7 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
-import { makeArm, ik, fk, tcpPose } from './kin.js';
+import { makeArm, ik, fk, tcpPose, topDown } from './kin.js';
 
 const $ = id => document.getElementById(id);
 const params = new URLSearchParams(location.search);
@@ -142,7 +142,8 @@ function targetR(quat) {
   return [c1, c0.map(v => -v), c2];
 }
 const HOME = { pos: [0.25, 0, 0.2], quat: [0, 0, 0, 1] };
-let q = ik(arm, [0, -1.5, -1.2, 1.3, 0, 0], HOME.pos, targetR(HOME.quat), { iters: 80 }).q;
+// sim home: top-down at (0.24, 0, 0.12), wrist roll centred (well inside every joint range)
+let q = ik(arm, [0, -1.47, -1.27, 1.37, 0, 0], [0.24, 0, 0.12], topDown(-Math.PI / 2), { iters: 80 }).q;
 let qCmd = q.slice(), qReal = q.slice(), grip = 1, ikErr = 0;
 
 // ---------- 3D dashboard ----------
@@ -276,7 +277,7 @@ function proximity(qq, extra) {
   return best;
 }
 function updateProximity(qq, engaged) {
-  const target = viz && viz.engaged ? viz.target.pos : null;
+  const target = viz && viz.engaged ? simTarget : null;
   const b = proximity(qq, target);
   const level = b.d < PROX.hit ? 3 : b.d < PROX.near ? 2 : b.d < PROX.warn ? 1 : 0;
   proxState = { d: b.d, level, name: b.k !== undefined ? (obstacles[b.k].name || obstacles[b.k].type) : '' };
@@ -415,6 +416,14 @@ function pulse(hand, strength, ms) {
 }
 
 // ---------- per-frame update ----------
+let clutchAnchor = null, simTarget = null;
+const quatYaw = qq => 2 * Math.atan2(qq[2], qq[3]);   // yaw of a top-down target quat (drot is yaw-only)
+function clampWorkspace(p) {   // keep the sim target where the arm can reach it top-down
+  // measured with kin.js: top-down reachable for r 0.15..0.36 m and z up to ~0.15 m (0.12 near the ends)
+  const r = Math.hypot(p[0], p[1]), rc = Math.min(0.36, Math.max(0.15, r)), k = r > 1e-6 ? rc / r : 1;
+  const zMax = rc < 0.18 || rc > 0.33 ? 0.12 : 0.15;
+  return [r > 1e-6 ? p[0] * k : 0.15, p[1] * k, Math.min(zMax, Math.max(TABLE_Z + 0.015, p[2]))];
+}
 let lastT = performance.now(), wasEngaged = false, lastGrip = null, frameNo = 0;
 const v3 = new THREE.Vector3();
 
@@ -423,10 +432,24 @@ function update(dt) {
   if (viz) {
     basePos.fromArray(viz.base.pos); baseQuat.fromArray(viz.base.quat); setBase();
     const tg = viz.target;
-    const sol = ik(arm, qCmd, tg.pos, targetR(tg.quat), { iters: 10 });
-    qCmd = sol.q; ikErr = sol.posErr;
+    // The server's target keeps accumulating across clutches (it has no robot state to re-anchor to), so use
+    // only its motion during this clutch: anchor to the sim tool point at clutch-on, add the delta, clamp to
+    // the reachable workspace. Same idea as the robot side re-anchoring to the measured pose.
+    if (viz.engaged) {
+      if (!clutchAnchor) {
+        const tp0 = tcpPose(arm, q);
+        clutchAnchor = { pos0: tg.pos.slice(), yaw0: quatYaw(tg.quat), simPos: tp0.pos, simYaw: tp0.yaw };
+      }
+      const a = clutchAnchor;
+      simTarget = clampWorkspace(a.simPos.map((v, i) => v + tg.pos[i] - a.pos0[i]));
+      const sol = ik(arm, qCmd, simTarget, topDown(a.simYaw + quatYaw(tg.quat) - a.yaw0), { iters: 10 });
+      qCmd = sol.q; ikErr = sol.posErr;
+    } else {
+      clutchAnchor = null; ikErr = 0;
+      simTarget = tcpPose(arm, q).pos;
+    }
     if (tg.gripper !== null && tg.gripper !== undefined) grip = tg.gripper;
-    target.position.fromArray(tg.pos);
+    target.position.fromArray(simTarget);
     if (viz.actual) {
       qReal = ik(arm, qReal, viz.actual.pos, targetR(viz.actual.quat), { iters: 10 }).q;
       ghostRoot.visible = true; poseArm(ghost, qReal, viz.actual.gripper ?? grip);
