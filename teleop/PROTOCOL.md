@@ -11,7 +11,7 @@
  "clutch":true,"clutch_id":1,"dpos":[0.0528,0.0265,-0.1223],"drot":[0.0,0.0,0.193],"grip":0.0,"recording":true,
  "seq":301,"t":11.9168,"t_unix":1797305755.62}
 {"type":"episode","state":"start","seq":121,"t":4.75,"t_unix":1797305748.45}
-{"type":"episode","state":"stop","seq":380,"t":15.2,"t_unix":1797305758.9}
+{"type":"episode","state":"end","seq":380,"t":15.2,"t_unix":1797305758.9}
 {"type":"stop","seq":404,"t":16.01,"t_unix":1797305759.72}
 ```
 
@@ -25,7 +25,7 @@
 | `t` | monotonic seconds on the teleop Mac (always increasing); `t_unix` wall clock for reference |
 | `seq` | message counter across all message types |
 
-Buttons (right controller): THUMBSTICK click = clutch, TRIGGER = grip, **A = episode start/stop**, **B = `{"type":"stop"}`** (also turns the clutch off). Left X = AR overlay alignment (setup only, not sent).
+Buttons (right controller): THUMBSTICK click = clutch, TRIGGER = grip, **A = episode start/end**, **B = `{"type":"stop"}`** (also turns the clutch off). Left X = AR overlay alignment (setup only, not sent).
 Safety: the clutch is forced off when the hub (re)connects and when Quest poses stop for > 0.3 s.
 
 ## Direct mode (earlier): `server.py --robot ws://HOST:9000`
@@ -132,7 +132,7 @@ include the frame index in `state` as `"frame": {"overhead": 1203}` so frames ca
 | THUMBSTICK click | toggle following: on → arm follows the controller; off → arm holds (re-center your hand, click again) |
 | TRIGGER | each press toggles the gripper: 1st press open, next press closed (`--gripper-mode hold` for hold = closed) |
 
-| A | demo episode start / stop (`episode` event) |
+| A | demo episode start / end (`episode` event, state "start" / "end") |
 | B | stop (`stop` event, clutch off) |
 | left X (setup only) | AR overlay calibration: hold the left controller at the real gripper tip and press X once |
 

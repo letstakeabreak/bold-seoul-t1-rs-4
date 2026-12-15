@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>reBot B601-DM · Teleop Sim</title>
+<link rel="stylesheet" href="style.css">
+<script>
+  // surface load/runtime errors (debug aid): window.__errs
+  window.__errs = [];
+  addEventListener('error', e => __errs.push(`${e.message} @ ${e.filename}:${e.lineno}`));
+  addEventListener('unhandledrejection', e => __errs.push(`rejection: ${e.reason && (e.reason.stack || e.reason)}`));
+</script>
+<script type="importmap">
+{ "imports": { "three": "./vendor/three.module.js", "three/addons/": "./vendor/addons/" } }
+</script>
+</head>
+<body>
+<canvas id="gl"></canvas>
+
+<header class="bar">
+  <div class="brand">
+    <span class="logo"></span>
+    <div>
+      <div class="title">reBot B601-DM <span class="dim">/</span> Teleop Sim</div>
+      <div class="sub" id="source">waiting for a teleop session…</div>
+    </div>
+  </div>
+  <div class="chips">
+    <span class="chip" id="chipMode">LIVE</span>
+    <span class="chip" id="chipQuest">QUEST —</span>
+    <span class="chip" id="chipLink">LINK —</span>
+    <span class="chip" id="chipInput">INPUT —</span>
+    <span class="chip" id="chipClutch">CLUTCH</span>
+    <span class="chip" id="chipGrip">GRIP —</span>
+    <span class="chip rec" id="chipRec">REC</span>
+  </div>
+</header>
+
+<main class="layout">
+  <section class="view main" id="viewMain">
+    <div class="vlabel"><b>3RD PERSON</b><span>drag rotate · right-drag pan · wheel zoom</span></div>
+    <div class="viewcube">
+      <button data-view="iso" class="on">ISO</button>
+      <button data-view="front">FRONT</button>
+      <button data-view="top">TOP</button>
+      <button data-view="side">SIDE</button>
+      <button data-view="follow" title="follow the gripper">FOLLOW</button>
+    </div>
+    <div class="legend">
+      <span><i class="sw robot"></i>sim arm</span>
+      <span><i class="sw target"></i>command target</span>
+      <span><i class="sw actual"></i>real arm (state)</span>
+      <span><i class="sw trail"></i>TCP path</span>
+    </div>
+  </section>
+  <section class="view side" id="viewHead">
+    <div class="vlabel"><b>OPERATOR</b><span>Quest head camera</span></div>
+    <div class="nodata" id="headNoData">no head pose yet</div>
+  </section>
+  <section class="view side" id="viewWrist">
+    <div class="vlabel"><b>WRIST</b><span>gripper camera</span></div>
+  </section>
+
+  <aside class="panel dash">
+    <h3>Joints <span class="dim">DM motor angles</span></h3>
+    <div id="joints"></div>
+    <h3>Gripper</h3>
+    <div class="meter"><div class="fill" id="gripFill"></div><span id="gripVal">—</span></div>
+    <h3>Tool point <span class="dim">base frame</span></h3>
+    <div class="grid4">
+      <div><label>X</label><b id="tcpX">—</b></div>
+      <div><label>Y</label><b id="tcpY">—</b></div>
+      <div><label>Z</label><b id="tcpZ">—</b></div>
+      <div><label>YAW</label><b id="tcpYaw">—</b></div>
+    </div>
+    <h3>Command</h3>
+    <div class="grid4">
+      <div><label>dX</label><b id="dX">—</b></div>
+      <div><label>dY</label><b id="dY">—</b></div>
+      <div><label>dZ</label><b id="dZ">—</b></div>
+      <div><label>dYAW</label><b id="dYaw">—</b></div>
+    </div>
+    <div class="ikrow"><span id="ikState" class="pill">IK —</span><span id="ikErr" class="dim">—</span></div>
+    <h3>Sim</h3>
+    <div class="settings">
+      <label>Motion scale <input id="scale" type="range" min="0.25" max="1.5" step="0.05" value="1"><b id="scaleVal">1.00</b></label>
+      <button id="resetArm">Reset arm</button>
+      <button id="clearTrail">Clear path</button>
+    </div>
+  </aside>
+</main>
+
+<footer class="panel timeline">
+  <div class="tl-head">
+    <h3>Timeline <span class="dim" id="tlInfo">last 20 s</span></h3>
+    <div class="tl-ctrl">
+      <button id="btnLive" class="on">LIVE</button>
+      <select id="logSel"><option value="">replay a session…</option></select>
+      <select id="speed"><option value="0.5">0.5×</option><option value="1" selected>1×</option><option value="2">2×</option></select>
+    </div>
+  </div>
+  <canvas id="tl"></canvas>
+</footer>
+
+<script type="module" src="app.js"></script>
+</body>
+</html>

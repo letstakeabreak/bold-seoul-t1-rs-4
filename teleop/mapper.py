@@ -7,7 +7,7 @@ Only two controller inputs are used:
   - TRIGGER toggles the gripper: 1st press opens, next press closes, and so on. Until the first
     press no gripper command is sent (gripper = None), so the robot keeps its current gripper state.
     "hold" mode (hold = closed) is still available.
-  - A toggles a demo episode (start/stop markers); B sends a stop (backup halt, following off).
+  - A toggles a demo episode (start/end markers); B sends a stop (backup halt, following off).
   Hand-tracking fallback: fist held = following, pinch = trigger (no A/B).
   There is no e-stop button on the controller: the robot side keeps a physical e-stop.
 
@@ -146,7 +146,7 @@ class ArmMapper:
         a = bool(ctrl.get("a"))
         if a and not self._a_down:
             self.recording = not self.recording
-            out.append({"type": "episode", "state": "start" if self.recording else "stop"})
+            out.append({"type": "episode", "state": "start" if self.recording else "end"})
         self._a_down = a
 
         # Trigger -> gripper

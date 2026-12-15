@@ -1,0 +1,10 @@
+rebot.glb and rebot.joints.json are converted from Seeed Studio's reBot Arm B601-DM description
+(https://github.com/Seeed-Projects/reBot-DevArm, Rebot_Arm_description/DM, commit
+c16d03eaa31a2a1c0bb38b20423d60818f2a3665): two arms, the visual meshes as upstream, decimated and merged per link
+and colour, placed in the frames of dream's b601_dm.urdf (the base meshes 45 mm lower, link6, the gripper and the
+fingers turned half a turn about x, the fingers about their slide axis). Modified 2026-11-13 by Dream Labs.
+
+Hardware design (c) 2026 Seeed Studio Co., Ltd. (SeeedStudio), licensed under the CERN Open Hardware Licence
+Version 2 - Weakly Reciprocal (CERN-OHL-W-2.0); the full text is LICENSE-CERN-OHL-W-2.0 in this folder.
+
+---
