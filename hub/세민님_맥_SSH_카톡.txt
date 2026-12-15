@@ -1,0 +1,1 @@
+세민님, Quest 화면을 제 맥에서 보려고 해요. 첨부한 세민님_맥_SSH_요청.md 대로 해주세요. (1) 시스템 설정 > 일반 > 공유에서 원격 로그인 켜기 (2) Quest를 USB로 꽂고 터미널에서 adb devices 에 Quest가 보이는지 확인 (3) 맥 IP(ipconfig getifaddr en0)와 계정 이름(whoami)만 알려주세요. 비밀번호는 보내지 마세요! 더 쉬운 방법은 adb tcpip 5555 한 번 입력하고 Quest IP만 알려주셔도 돼요.
