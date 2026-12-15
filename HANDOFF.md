@@ -55,3 +55,9 @@ kit/합류_첫20분.txt와 kit/제출폼_빈칸.txt를 만들었습니다. 양�
 - 기본값: 닫힘 약 1.79 rad, 열림 약 0.0 rad. 열림이 시작되는 정확한 위치는 아직 모릅니다(1.49에서 0.29 사이 단계별 관찰 없음).
 - 사용한 명령: motorbridge-cli run --vendor damiao --transport dm-serial --serial-port /dev/cu.usbmodem00000000050C1 --serial-baud 921600 --model 4310 --motor-id 7 --feedback-id 0x17 --ensure-mode 0 --mode pos-vel --pos <rad> --vlim 0.6 --loop <n> --dt-ms 20. 구동 전후에 --mode enable, --mode disable을 따로 실행합니다.
 - 팀 저장소 PROJECT_PLAN.md(juliejoyy, 11시 40분 전후)에 따르면 로봇은 B601-DM으로 변경됐습니다. 위 HANDOFF의 RS 가정은 이 계획에 따라 DM으로 읽어야 합니다.
+
+## 장비 구성 (사용자 전달, 12/15 낮)
+- 메타 퀘스트 3(기본 사양), LEAP Motion(핸드 트래킹), Orbbec Femto Bolt(F00364-152).
+- 컴퓨터: 팀원 전원 MacBook, 윈도우 노트북 1대, 사용자는 로컬 리눅스 가능.
+- Femto Bolt 공식 지원 OS: Windows 10 이상, Ubuntu 18.04 이상(orbbec.com 제품 페이지, 2026-12-15 접속). 따라서 카메라 연결은 윈도우 노트북이나 리눅스에서 합니다. Orbbec SDK v2 저장소에는 macOS(M2, 13.2) 시험 기록이 있으나 Femto Bolt 지원 여부는 확인하지 못했습니다.
+- Leap Motion의 OS 지원은 공식 문서를 열지 못해 확인하지 못했습니다.
