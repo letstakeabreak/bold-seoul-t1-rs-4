@@ -1,0 +1,1 @@
+도희님, depth 연결을 부탁드려요. 첨부한 도희님_depth_핸드오프.md 순서대로 해주세요. 먼저 노트북 IP(ipconfig)와 노트북 브라우저에서 http://172.16.71.53:8800/status 가 열리는지 알려주세요. (노트북이 네트워크에서 안 보여요.) 그다음 Orbbec depth가 읽히면 점군(XYZRGB, 최대 12000점)으로 바꿔서 허브 ws://172.16.71.53:8800/ws 의 depth 채널로 보내주세요. 규격은 파일에 있고, depth/depth_stream.py를 그대로 쓰시면 돼요. 안 풀리면 Orbbec Viewer에서 depth가 보이는지만 알려주세요.
