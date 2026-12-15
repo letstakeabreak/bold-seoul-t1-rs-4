@@ -54,6 +54,8 @@ main {
 .view, .safety { background: var(--gray); }
 .view { position: relative; overflow: hidden; }
 .view-top { position: relative; z-index: 1; align-items: flex-start; }
+#display { position: absolute; bottom: 12px; right: 16px; display: flex; gap: 8px; }
+#display button { padding: 0 16px; }
 #replay { gap: 6px; color: var(--blue); padding: 0 4px; font-size: 14px; border: 0; background: transparent; box-shadow: none; }
 #replay:hover { text-decoration: underline; }
 #status { color: var(--blue); font-size: 15px; padding-top: 3px; }

@@ -4,7 +4,7 @@ export function mockValues(seconds, replay) {
   const phase = (t % 6) / 6;
   return [
     .46 * Math.sin(t * .59 + .75),
-    .36 + .24 * Math.sin(t * .87),
+    -1.24 + .24 * Math.sin(t * .87), // DM joint2 rotates within [-3.14, 0].
     -1.36 + .29 * Math.sin(t * .74 + .4),
     -.94 + .3 * Math.sin(t * 1.04 + .6),
     .38 * Math.sin(t * 1.16 + 2.8),

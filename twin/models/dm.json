@@ -1,0 +1,637 @@
+{
+  "notice": "Seeed Studio Co., Ltd. © 2026. Converted 2026-12-15 to indexed buffers. CERN-OHL-W-2.0. See ATTRIBUTION.md and DM-source.zip.",
+  "bytes": 7769472,
+  "joints": [
+    {
+      "name": "joint1",
+      "type": "revolute",
+      "parent": "base_link",
+      "child": "link1",
+      "xyz": [
+        -8.416e-05,
+        0.0,
+        0.08465
+      ],
+      "rpy": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "axis": [
+        0.0,
+        0.0,
+        1.0
+      ],
+      "range": [
+        -2.8,
+        2.8
+      ]
+    },
+    {
+      "name": "joint2",
+      "type": "revolute",
+      "parent": "link1",
+      "child": "link2",
+      "xyz": [
+        0.020084,
+        0.031625,
+        0.05555
+      ],
+      "rpy": [
+        -1.5708,
+        0.0,
+        0.0
+      ],
+      "axis": [
+        0.0,
+        0.0,
+        -1.0
+      ],
+      "range": [
+        -3.14,
+        0.0
+      ]
+    },
+    {
+      "name": "joint3",
+      "type": "revolute",
+      "parent": "link2",
+      "child": "link3",
+      "xyz": [
+        -0.264,
+        0.0,
+        0.0
+      ],
+      "rpy": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "axis": [
+        0.0,
+        0.0,
+        1.0
+      ],
+      "range": [
+        -3.14,
+        0.0
+      ]
+    },
+    {
+      "name": "joint4",
+      "type": "revolute",
+      "parent": "link3",
+      "child": "link4",
+      "xyz": [
+        0.2426,
+        -0.054,
+        -0.001625
+      ],
+      "rpy": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "axis": [
+        0.0,
+        0.0,
+        1.0
+      ],
+      "range": [
+        -1.87,
+        1.57
+      ]
+    },
+    {
+      "name": "joint5",
+      "type": "revolute",
+      "parent": "link4",
+      "child": "link5",
+      "xyz": [
+        0.078308,
+        -0.0375,
+        -0.03
+      ],
+      "rpy": [
+        -1.5708,
+        0.0,
+        0.0
+      ],
+      "axis": [
+        0.0,
+        0.0,
+        1.0
+      ],
+      "range": [
+        -1.57,
+        1.57
+      ]
+    },
+    {
+      "name": "joint6",
+      "type": "revolute",
+      "parent": "link5",
+      "child": "link6",
+      "xyz": [
+        0.028008,
+        0.0,
+        0.04
+      ],
+      "rpy": [
+        0.0,
+        1.5708,
+        0.0
+      ],
+      "axis": [
+        0.0,
+        0.0,
+        1.0
+      ],
+      "range": [
+        -3.14,
+        3.14
+      ]
+    },
+    {
+      "name": "end_joint",
+      "type": "fixed",
+      "parent": "link6",
+      "child": "end_link",
+      "xyz": [
+        0.0,
+        0.0,
+        0.15539
+      ],
+      "rpy": [
+        0.0,
+        -1.5708,
+        3.1415
+      ],
+      "axis": [
+        0.0,
+        0.0,
+        0.0
+      ]
+    },
+    {
+      "name": "finger_left",
+      "type": "prismatic",
+      "parent": "end_link",
+      "child": "finger_left_link",
+      "xyz": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "rpy": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "axis": [
+        0.0,
+        1.0,
+        0.0
+      ],
+      "range": [
+        0.0,
+        0.05
+      ]
+    },
+    {
+      "name": "finger_right",
+      "type": "prismatic",
+      "parent": "end_link",
+      "child": "finger_right_link",
+      "xyz": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "rpy": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "axis": [
+        0.0,
+        1.0,
+        0.0
+      ],
+      "range": [
+        -0.05,
+        0.0
+      ]
+    }
+  ],
+  "parts": [
+    {
+      "link": "base_link",
+      "name": "base_link_silver_trim",
+      "color": [
+        0.878431,
+        0.890196,
+        0.87451
+      ],
+      "offset": 0,
+      "vertices": 4107,
+      "indices": 23268
+    },
+    {
+      "link": "base_link",
+      "name": "base_link_hardware_black",
+      "color": [
+        0.019608,
+        0.027451,
+        0.023529
+      ],
+      "offset": 142356,
+      "vertices": 17066,
+      "indices": 101928
+    },
+    {
+      "link": "base_link",
+      "name": "base_link_matte_black",
+      "color": [
+        0.066667,
+        0.07451,
+        0.070588
+      ],
+      "offset": 754860,
+      "vertices": 19821,
+      "indices": 119586
+    },
+    {
+      "link": "link1",
+      "name": "link1_matte_black",
+      "color": [
+        0.066667,
+        0.07451,
+        0.070588
+      ],
+      "offset": 1471056,
+      "vertices": 1932,
+      "indices": 11772
+    },
+    {
+      "link": "link1",
+      "name": "link1_hardware_black",
+      "color": [
+        0.019608,
+        0.027451,
+        0.023529
+      ],
+      "offset": 1541328,
+      "vertices": 180,
+      "indices": 1068
+    },
+    {
+      "link": "link1",
+      "name": "link1_anodized_grey",
+      "color": [
+        0.831373,
+        0.847059,
+        0.831373
+      ],
+      "offset": 1547760,
+      "vertices": 1207,
+      "indices": 7386
+    },
+    {
+      "link": "link2",
+      "name": "link2_seeed_yellow",
+      "color": [
+        0.73,
+        0.84,
+        0.12
+      ],
+      "offset": 1591788,
+      "vertices": 940,
+      "indices": 5820
+    },
+    {
+      "link": "link2",
+      "name": "link2_matte_black",
+      "color": [
+        0.066667,
+        0.07451,
+        0.070588
+      ],
+      "offset": 1626348,
+      "vertices": 38246,
+      "indices": 227118
+    },
+    {
+      "link": "link2",
+      "name": "link2_hardware_black",
+      "color": [
+        0.019608,
+        0.027451,
+        0.023529
+      ],
+      "offset": 2993772,
+      "vertices": 7381,
+      "indices": 43914
+    },
+    {
+      "link": "link2",
+      "name": "link2_anodized_grey",
+      "color": [
+        0.831373,
+        0.847059,
+        0.831373
+      ],
+      "offset": 3258000,
+      "vertices": 4628,
+      "indices": 28656
+    },
+    {
+      "link": "link3",
+      "name": "link3_seeed_yellow",
+      "color": [
+        0.73,
+        0.84,
+        0.12
+      ],
+      "offset": 3428160,
+      "vertices": 2991,
+      "indices": 15489
+    },
+    {
+      "link": "link3",
+      "name": "link3_matte_black",
+      "color": [
+        0.066667,
+        0.07451,
+        0.070588
+      ],
+      "offset": 3526008,
+      "vertices": 20369,
+      "indices": 119865
+    },
+    {
+      "link": "link3",
+      "name": "link3_hardware_black",
+      "color": [
+        0.019608,
+        0.027451,
+        0.023529
+      ],
+      "offset": 4249896,
+      "vertices": 9990,
+      "indices": 59436
+    },
+    {
+      "link": "link3",
+      "name": "link3_anodized_grey",
+      "color": [
+        0.831373,
+        0.847059,
+        0.831373
+      ],
+      "offset": 4607520,
+      "vertices": 5817,
+      "indices": 36510
+    },
+    {
+      "link": "link4",
+      "name": "link4_seeed_yellow",
+      "color": [
+        0.066667,
+        0.07451,
+        0.070588
+      ],
+      "offset": 4823364,
+      "vertices": 672,
+      "indices": 4068
+    },
+    {
+      "link": "link4",
+      "name": "link4_matte_black",
+      "color": [
+        0.066667,
+        0.07451,
+        0.070588
+      ],
+      "offset": 4847700,
+      "vertices": 18874,
+      "indices": 113496
+    },
+    {
+      "link": "link4",
+      "name": "link4_hardware_black",
+      "color": [
+        0.019608,
+        0.027451,
+        0.023529
+      ],
+      "offset": 5528172,
+      "vertices": 6110,
+      "indices": 36348
+    },
+    {
+      "link": "link4",
+      "name": "link4_anodized_grey",
+      "color": [
+        0.831373,
+        0.847059,
+        0.831373
+      ],
+      "offset": 5746884,
+      "vertices": 2887,
+      "indices": 17640
+    },
+    {
+      "link": "link5",
+      "name": "link5_matte_black",
+      "color": [
+        0.066667,
+        0.07451,
+        0.070588
+      ],
+      "offset": 5852088,
+      "vertices": 17248,
+      "indices": 103608
+    },
+    {
+      "link": "link5",
+      "name": "link5_hardware_black",
+      "color": [
+        0.019608,
+        0.027451,
+        0.023529
+      ],
+      "offset": 6473496,
+      "vertices": 3550,
+      "indices": 21144
+    },
+    {
+      "link": "link5",
+      "name": "link5_anodized_grey",
+      "color": [
+        0.831373,
+        0.847059,
+        0.831373
+      ],
+      "offset": 6600672,
+      "vertices": 1771,
+      "indices": 10794
+    },
+    {
+      "link": "link6",
+      "name": "link6_matte_black",
+      "color": [
+        0.066667,
+        0.07451,
+        0.070588
+      ],
+      "offset": 6665100,
+      "vertices": 18445,
+      "indices": 110886
+    },
+    {
+      "link": "link6",
+      "name": "link6_hardware_black",
+      "color": [
+        0.019608,
+        0.027451,
+        0.023529
+      ],
+      "offset": 7329984,
+      "vertices": 1477,
+      "indices": 8778
+    },
+    {
+      "link": "end_link",
+      "name": "gripper_base_seeed_yellow",
+      "color": [
+        0.725,
+        0.835,
+        0.118
+      ],
+      "offset": 7382820,
+      "vertices": 3347,
+      "indices": 20202
+    },
+    {
+      "link": "end_link",
+      "name": "gripper_base_hardware_black",
+      "color": [
+        0.019608,
+        0.027451,
+        0.023529
+      ],
+      "offset": 7503792,
+      "vertices": 1254,
+      "indices": 7452
+    },
+    {
+      "link": "end_link",
+      "name": "gripper_base_metal",
+      "color": [
+        0.831373,
+        0.847059,
+        0.831373
+      ],
+      "offset": 7548648,
+      "vertices": 1276,
+      "indices": 7884
+    },
+    {
+      "link": "finger_left_link",
+      "name": "finger_left_body",
+      "color": [
+        0.066667,
+        0.07451,
+        0.070588
+      ],
+      "offset": 7595496,
+      "vertices": 565,
+      "indices": 3426
+    },
+    {
+      "link": "finger_left_link",
+      "name": "finger_left_carriage",
+      "color": [
+        0.239,
+        0.278,
+        0.271
+      ],
+      "offset": 7615980,
+      "vertices": 194,
+      "indices": 1200
+    },
+    {
+      "link": "finger_left_link",
+      "name": "finger_left_travel_stop",
+      "color": [
+        0.725,
+        0.835,
+        0.118
+      ],
+      "offset": 7623108,
+      "vertices": 546,
+      "indices": 3240
+    },
+    {
+      "link": "finger_left_link",
+      "name": "finger_left_crossed_rack",
+      "color": [
+        0.831373,
+        0.847059,
+        0.831373
+      ],
+      "offset": 7642620,
+      "vertices": 1174,
+      "indices": 6444
+    },
+    {
+      "link": "finger_right_link",
+      "name": "finger_right_body",
+      "color": [
+        0.066667,
+        0.07451,
+        0.070588
+      ],
+      "offset": 7682484,
+      "vertices": 565,
+      "indices": 3426
+    },
+    {
+      "link": "finger_right_link",
+      "name": "finger_right_carriage",
+      "color": [
+        0.239,
+        0.278,
+        0.271
+      ],
+      "offset": 7702968,
+      "vertices": 194,
+      "indices": 1200
+    },
+    {
+      "link": "finger_right_link",
+      "name": "finger_right_travel_stop",
+      "color": [
+        0.725,
+        0.835,
+        0.118
+      ],
+      "offset": 7710096,
+      "vertices": 546,
+      "indices": 3240
+    },
+    {
+      "link": "finger_right_link",
+      "name": "finger_right_crossed_rack",
+      "color": [
+        0.831373,
+        0.847059,
+        0.831373
+      ],
+      "offset": 7729608,
+      "vertices": 1174,
+      "indices": 6444
+    }
+  ]
+}

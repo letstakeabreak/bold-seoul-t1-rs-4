@@ -1,0 +1,44 @@
+<!doctype html><meta charset="utf-8"><title>CAD QA</title>
+<style>
+body{font:15px system-ui;margin:8px}iframe{border:0;transform-origin:top left;pointer-events:none}
+section{display:flex;flex-wrap:wrap;gap:8px}pre{margin:0 0 8px;white-space:pre-wrap}
+</style>
+<pre id="result">Checking CAD</pre><section></section>
+<script type="module">
+const errors = [], results = [], out = document.querySelector('pre');
+const source = await (await fetch('../index.html')).text();
+const delay = t => new Promise(resolve=>setTimeout(resolve,t));
+const report = () => out.textContent = results.join('\n') + '\nErrors: ' + errors.length + ' ' + errors.join(' ');
+window.recordError = s => {errors.push(s);report()};
+const probe = `<base href="${new URL('../',location)}"><script>
+const error = console.error;
+console.error=(...a)=>{parent.recordError(a.join(' '));error(...a)};
+window.addEventListener('error',e=>parent.recordError(e.message || 'resource'));
+window.addEventListener('unhandledrejection',e=>parent.recordError(String(e.reason)));
+<\/script>`;
+for(const [width,height,scale,broken] of [[1440,920,.55,false],[768,980,.51,false],[375,667,.75,false],[375,667,.75,true]]) {
+ const box=document.createElement('div'), frame=document.createElement('iframe');
+ box.style.cssText='width:'+width*scale+'px;height:'+height*scale+'px;overflow:hidden';
+ frame.width=width; frame.height=height; frame.style.transform='scale('+scale+')';
+ frame.srcdoc=source.replace('<head>', '<head>'+probe+(broken?`<script>const get=fetch;window.fetch=(url,...a)=>url==='./models/dm.bin'?Promise.resolve(new Response(new ArrayBuffer(0))):get(url,...a)<\/script>`:''));
+ box.append(frame);document.querySelector('section').append(box);
+ await new Promise(resolve=>frame.addEventListener('load',resolve,{once:true}));
+ const d=frame.contentDocument,$=id=>d.getElementById(id);
+ for(let i=0;i<120 && ($('display').hidden || $('description').textContent.includes('불러오는'));i++) await delay(50);
+ const active=id=>$(id).getAttribute('aria-pressed')==='true';
+ const check=(ok,s)=>{if(!ok)recordError(width+' '+s)};
+ check(!d.querySelector('#display').hidden && active('mock') && !active('live'),'display');
+ check(d.documentElement.scrollWidth===width,'overflow');
+ check(d.querySelectorAll('#cards li').length===7,'cards');
+ if(broken)check(active('sketch')&&$('cad').disabled&&$('description').textContent.includes('실패'),'fallback');
+ else{
+ check(active('cad'),'default');
+ $('sketch').click();check(active('sketch')&&!active('cad'),'sketch');
+ $('replay').click();$('cad').click();check(active('cad')&&active('replay'),'replay');
+ $('replay').click();check(!active('replay')&&active('cad'),'mock');
+ }
+ results.push(width+' '+$('description').textContent+' / '+$('arm').width+' x '+$('arm').height);
+ report();
+}
+document.title='CAD QA complete, errors '+errors.length;
+</script>

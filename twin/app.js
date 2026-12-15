@@ -10,7 +10,9 @@ const reduced = matchMedia('(prefers-reduced-motion: reduce)');
 
 function start(joints) {
   const grip = joints[6];
-  const renderArm = createArm(element('arm'), element('tip'), joints);
+  const arm = createArm(element('arm'), element('tip'), joints);
+  const cad = element('cad'), sketch = element('sketch');
+  let useCad = false, cadStatus = 'CAD 불러오는 중';
   const history = createHistory(element('plot'), element('legend'), joints);
   const cards = joints.map(({ id, name, model }) => {
     const card = element('row').content.firstElementChild.cloneNode(true);
@@ -25,16 +27,31 @@ function start(joints) {
   let mode, worker, current, lastStamp, lastUpdate, origin, lastFrame, lastSample;
   function paint(values) {
     current = values;
-    scene.hidden = !values || !renderArm;
+    scene.hidden = !values || !arm;
     message.hidden = !scene.hidden;
     message.textContent = values ? '3D 보기 불가, WebGL 2 지원 필요' : '수신한 위치 없음';
-    if (values && renderArm) renderArm(values);
+    if (values && arm) arm.render(values, useCad);
     cards.forEach(({ bar, value }, i) => {
       const { min, max } = joints[i];
       const position = values ? (values[i] - min) / (max - min) : 0;
       bar.style.width = Math.max(0, Math.min(100, position * 100)) + '%';
       value.textContent = values ? values[i].toFixed(3) + ' rad' : '값 없음';
     });
+  }
+
+  function describe() {
+    element('description').textContent = cadStatus || (mode === 'replay' ?
+      'ID 7 시험값 보간 재생, ID 1부터 6은 모의 값' :
+      useCad ? '공식 설계 기준, 실물 영점 대조 전' : '관절 위치에 따른 움직임, 축과 길이는 추정');
+  }
+
+  function showCad(enabled) {
+    useCad = enabled;
+    cad.setAttribute('aria-pressed', enabled);
+    sketch.setAttribute('aria-pressed', !enabled);
+    element('arm').setAttribute('aria-label', enabled ? 'B601-DM 설계 모델과 그리퍼 위치' : '일곱 관절과 그리퍼 위치를 나타낸 3D 도식');
+    describe();
+    if (current) arm.render(current, enabled);
   }
 
   function disconnect(reason) {
@@ -87,8 +104,7 @@ function start(joints) {
     replay.hidden = reading;
     replay.setAttribute('aria-pressed', playing);
     replay.querySelector('span').textContent = playing ? '시험 기록 재생 종료' : 'ID 7 시험 기록 재생';
-    element('description').textContent = playing ?
-      'ID 7 시험값 보간 재생, ID 1부터 6은 모의 값' : '관절 위치에 따른 움직임, 축과 길이는 추정';
+    describe();
     document.body.classList.remove('offline');
     status.hidden = !reading;
     status.textContent = reading ? '읽는 중' : '';
@@ -142,9 +158,24 @@ function start(joints) {
     }
   });
   new ResizeObserver(() => {
-    if (current && renderArm) renderArm(current);
+    if (current && arm) arm.render(current, useCad);
     history.draw(seconds());
   }).observe(element('plot'));
+  if (arm) {
+    element('display').hidden = false;
+    let preferCad = true;
+    sketch.onclick = () => { preferCad = false; showCad(false); };
+    cad.onclick = () => showCad(true);
+    arm.prepareCad().then(() => {
+      cadStatus = '';
+      cad.disabled = false;
+      showCad(preferCad);
+    }).catch(() => {
+      cadStatus = 'CAD 로드 실패, 도식 표시 중';
+      cad.disabled = true;
+      showCad(false);
+    });
+  } else cadStatus = '';
   select('mock');
   requestAnimationFrame(frame);
 }

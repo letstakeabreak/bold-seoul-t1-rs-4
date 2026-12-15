@@ -177,7 +177,9 @@ function addTrial(){
  const old=state.rows.find(r=>r.id===editing);
  const r={id:old?old.id:state.next++,time:old?old.time:krStamp(Date.now()),...a,condition:f.condition,criterion:f.criterion,note:f.note,ref:f.ref};
  if(old){Object.assign(old,r);cancelEdit()}else{
-  state.rows.push(r);writeKey('note','');writeKey('ref','');state.selection.result='';state.selection.touch='판단 보류';
+  state.rows.push(r);writeKey('note','');writeKey('ref','');
+  if(r.mode==='진단'&&/^B601-(DM|RS) 장치 응답 기록 대조$/.test(r.condition))writeKey('condition','');
+  state.selection.result='';state.selection.touch='판단 보류';
  }
  setFlag('approved',false);renderSelections();renderTrials();save();
  $('trialHint').textContent='#'+r.id+' '+r.mode+' '+r.result+' 기록을 '+(old?'수정':'저장')+'했습니다.';notify($('trialHint').textContent);
@@ -422,19 +424,19 @@ function jumpTo(dest,id){
 }
 function clearDiagnostic(){ $('rsLog').value='';$('rsReport').replaceChildren();$('useRS').hidden=true }
 function inspectRS(){
- const result=analyzeRS($('rsLog').value);
+ const result=analyzeScan($('rsLog').value);
  $('rsReport').innerHTML='<div class="box"><b>'+enc(result.summary)+'</b><p>'+enc(result.detail)+'</p></div>';
  $('useRS').hidden=!(result.ok||/응답이 빠진/.test(result.summary));
 }
 function useRS(){
- const x=analyzeRS($('rsLog').value);
+ const x=analyzeScan($('rsLog').value);
  if(!x.ok&&!/응답이 빠진/.test(x.summary))return;
  if(editing||['note','ref','condition'].some(k=>clean(state.f[k]))||state.selection.result||state.selection.touch!=='판단 보류'){
   notify('작성 중인 시도를 먼저 마쳐 주세요. 진단 결과는 그대로 있습니다.');return;
  }
  state.selection={mode:'진단',result:'판단 보류',touch:'판단 보류'};
  writeKey('note',x.summary+' '+x.detail);
- writeKey('condition','B601-RS 장치 응답 기록 대조');
+ writeKey('condition',x.model+' 장치 응답 기록 대조');
  $('trialHint').textContent='판정은 보류로 두었습니다. 기준과 자료 위치를 확인하고 기록하세요.';
  renderSelections();save();clearDiagnostic();$('f-note').focus();
 }
@@ -471,6 +473,7 @@ const actions={
  saveDraft:()=>{const t=formDraft();if(!publicFail(t))download('T1_제출메모_'+stamp()+'.txt',t)},
  dropPoster:()=>{forgetPoster();renderForm()},toPoster,
  first:()=>$('firstChoice').scrollIntoView({block:'start'}),
+ showGlove:()=>openLive('glove'),gloveFile:()=>download('출발점비교.html',payload.glove,'text/html;charset=utf-8'),
  showHandoff:()=>openLive('handoff'),handoffFile:()=>download('입력전환.html',payload.handoff,'text/html;charset=utf-8'),
  showKick:()=>openLive('kick'),showTile:()=>openLive('tile'),showTest:()=>openLive('kick','#photo'),
  kickFile:()=>download('첫장면.html',payload.kick,'text/html;charset=utf-8'),tileFile:()=>download('마지막한칸.html',payload.tile,'text/html;charset=utf-8'),

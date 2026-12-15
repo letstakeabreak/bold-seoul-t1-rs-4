@@ -1,7 +1,37 @@
 import { decodeState } from './data.js';
 
+// Pending targets are previews only. Never paint them as observed positions.
+export function decodeHubMessage(data, grip) {
+  if (data?.type !== 'state') return null;
+  const state = decodeState(data.motor ?? data.team, grip);
+  if (!state) return { error: '상태 형식 오류' };
+  if (state.outside) return { error: 'ID 7 표시 범위 밖' };
+  return { ...state, modified: Date.now() - (data.age ?? 0) * 1000 };
+}
+
+function subscribe(grip) {
+  const socket = new WebSocket('ws://' + self.location.host + '/ws');
+  socket.onopen = () => socket.send(JSON.stringify({ channel: 'subscribe' }));
+  socket.onmessage = ({ data }) => {
+    try {
+      const state = decodeHubMessage(JSON.parse(data), grip);
+      if (state) postMessage(state);
+    } catch {
+      postMessage({ error: '상태 형식 오류' });
+    }
+  };
+  socket.onclose = () => {
+    postMessage({ error: '연결 없음' });
+    setTimeout(() => subscribe(grip), 1000);
+  };
+}
+
 // Keep file reads separate from the render loop. Terminating the worker ends polling.
-self.onmessage = ({ data: grip }) => {
+if (typeof self !== 'undefined') self.onmessage = ({ data: grip }) => {
+  if (self.location.port === '8800') {
+    subscribe(grip);
+    return;
+  }
   let pending = false;
   async function read() {
     if (pending) return;

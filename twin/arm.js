@@ -1,4 +1,9 @@
 import * as THREE from './vendor/three.module.js';
+import { loadCad } from './cad.js';
+
+export function gripperOpening(rad, grip) {
+  return THREE.MathUtils.clamp((rad - grip.closedRad) / (grip.openRad - grip.closedRad), 0, 1);
+}
 
 export function createArm(canvas, tip, joints) {
   const context = canvas.getContext('webgl2', { alpha: true, antialias: true });
@@ -59,12 +64,14 @@ export function createArm(canvas, tip, joints) {
   const ground = part(scene, new THREE.PlaneGeometry(9, 9),
     new THREE.MeshBasicMaterial({ map: texture, transparent: true, depthWrite: false }), 0, 0);
   ground.rotation.x = -Math.PI / 2;
-  tube(scene, .63, .09, .045, dark);
-  tube(scene, .63, .13, .155, white, .55);
-  tube(scene, .43, .07, .255, blue);
+  const sketch = new THREE.Group();
+  scene.add(sketch);
+  tube(sketch, .63, .09, .045, dark);
+  tube(sketch, .63, .13, .155, white, .55);
+  tube(sketch, .43, .07, .255, blue);
 
   const pivots = [];
-  let parent = scene;
+  let parent = sketch;
   const axes = joints.map(j => new THREE.Vector3(...j.axis).normalize());
   joints.forEach(({ length }, i) => {
     const joint = new THREE.Group();
@@ -112,41 +119,65 @@ export function createArm(canvas, tip, joints) {
   });
   tip.textContent = grip.name;
   const point = new THREE.Vector3();
-  let width, height;
-  return values => {
+  let width, height, cad;
+  async function prepareCad() {
+    cad = await loadCad();
+    cad.root.visible = false;
+    scene.add(cad.root);
+  }
+  function render(values, useCad) {
     if (width !== canvas.clientWidth || height !== canvas.clientHeight) {
       width = canvas.clientWidth;
       height = canvas.clientHeight;
       renderer.setSize(width, height, false);
     }
+    const opening = gripperOpening(values[6], grip);
+    sketch.visible = !useCad;
+    if (cad) cad.root.visible = useCad;
+    const top = width < 470 ? 110 : 76;
+    if (useCad) {
+      const { min, max } = cad.pose(values, opening, camera);
+      const scale = Math.min((width - 32) / Math.max(3.8, max.x - min.x),
+        (height - top - 68) / Math.max(4.2, max.y - min.y));
+      const center = (min.x + max.x) / 2;
+      camera.left = center - width / (2 * scale);
+      camera.right = center + width / (2 * scale);
+      camera.bottom = min.y - 68 / scale;
+      camera.top = camera.bottom + height / scale;
+      point.setFromMatrixPosition(cad.tip.matrixWorld);
+    } else {
+      drawSketch(values, opening, top);
+      point.set(0, grip.length * .45, 0).applyMatrix4(parent.matrixWorld);
+    }
+    camera.updateProjectionMatrix();
+    renderer.render(scene, camera);
+    point.project(camera);
+    const labelX = (point.x + 1) * width / 2 + 65;
+    const labelY = (1 - point.y) * height / 2;
+    tip.hidden = labelX + 55 > width || labelY < top || labelY > height - 68;
+    tip.style.left = labelX + 'px';
+    tip.style.top = labelY + 'px';
+  }
+  function drawSketch(values, opening, top) {
     for (let i = 0; i < 6; i++) pivots[i].quaternion.setFromAxisAngle(axes[i], values[i] + (joints[i].offset || 0));
-    const opening = THREE.MathUtils.clamp((values[6] - grip.closedRad) / (grip.openRad - grip.closedRad), 0, 1);
     fingers.forEach((finger, i) => {
       finger.quaternion.setFromAxisAngle(axes[6], (i ? -1 : 1) * opening * .52);
     });
     scene.updateMatrixWorld();
     // Keep a fixed base for normal motion, widening the field only for long reaches.
-    const x = width * .37, y = height * .84;
-    const top = width < 470 ? 103 : 68;
-    let scale = Math.min((height - top) / 4.3, width / 5.25);
+    const x = width * .37, y = (height - 60) * .88;
+    let scale = Math.min((height - top - 60) / 4.3, width / 5.25);
     pivots.forEach((joint, i) => {
       point.setFromMatrixPosition(joint.matrixWorld).applyMatrix4(camera.matrixWorldInverse);
       const pad = i === 6 ? grip.length + .22 : .4;
       scale = Math.min(scale, x / Math.max(.01, pad - point.x),
         (width - x) / Math.max(.01, pad + point.x), (y - top) / Math.max(.01, pad + point.y),
-        (height - y) / Math.max(.01, pad - point.y));
+        (height - 60 - y) / Math.max(.01, pad - point.y));
     });
     camera.left = -x / scale;
     camera.right = (width - x) / scale;
     camera.top = y / scale;
     camera.bottom = (y - height) / scale;
-    camera.updateProjectionMatrix();
-    renderer.render(scene, camera);
-    point.set(0, grip.length * .45, 0).applyMatrix4(parent.matrixWorld).project(camera);
-    const labelX = (point.x + 1) * width / 2 + 65;
-    const labelY = (1 - point.y) * height / 2;
-    tip.hidden = labelX + 55 > width || labelY < top || labelY > height - 20;
-    tip.style.left = labelX + 'px';
-    tip.style.top = labelY + 'px';
-  };
+  }
+  return { render, prepareCad };
 }
