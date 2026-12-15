@@ -1,6 +1,6 @@
 """Fake hub that only feeds subscribers with synthetic depth frames (hub depth-channel format) for testing.
 
-Scene in the robot base frame: table plane, a box, and a ball sliding left/right. A camera 0.8 m above
+Scene in the robot base frame: table plane, a box, a green cider can (grasp target), and a ball sliding left/right. A camera 0.8 m above
 (0.3, 0, 0) looks straight down; points are sent in that camera frame (x right, y down, z forward, mm).
 The matching calibration is sim/depth_calib.fake.json.
 
@@ -35,8 +35,17 @@ def scene(t):
     bx, by, bh = 0.32, 0.18, 0.09      # box top, 8 x 8 cm, 9 cm tall
     for i in range(-4, 5):
         for j in range(-4, 5):
-            pts.append(((bx + i / 100.0, by + j / 100.0, TABLE_Z + bh), (60, 200, 90)))
-    cx, cy, r = 0.30, -0.15 + 0.10 * math.sin(t * 0.6), 0.035   # ball, upper hemisphere
+            pts.append(((bx + i / 100.0, by + j / 100.0, TABLE_Z + bh), (170, 130, 90)))   # cardboard box
+    kx, ky, kr, kh = 0.27, -0.02, 0.033, 0.12   # cider can (green), the grasp target
+    for i in range(-7, 8):
+        for j in range(-7, 8):
+            x, y = i / 200.0, j / 200.0
+            if x * x + y * y < kr * kr:
+                pts.append(((kx + x, ky + y, TABLE_Z + kh), (40, 170, 70)))
+    for a in range(0, 360, 15):        # a ring of side points (a top-down camera sees a little of the rim)
+        for zz in range(2, int(kh * 100), 2):
+            pts.append(((kx + kr * math.cos(math.radians(a)), ky + kr * math.sin(math.radians(a)), TABLE_Z + zz / 100.0), (30, 140, 60)))
+    cx, cy, r = 0.36, -0.22 + 0.08 * math.sin(t * 0.6), 0.035   # ball, upper hemisphere
     for i in range(-7, 8):
         for j in range(-7, 8):
             x, y = i / 200.0, j / 200.0

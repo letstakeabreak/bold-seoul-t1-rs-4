@@ -10,6 +10,7 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { makeArm, ik, fk, tcpPose, topDown } from './kin.js';
+import { makeCan, CAN } from './can.js';
 
 const $ = id => document.getElementById(id);
 const params = new URLSearchParams(location.search);
@@ -240,6 +241,88 @@ function setDepth(points) {
   ptsMesh.instanceMatrix.needsUpdate = true;
   if (ptsMesh.instanceColor) ptsMesh.instanceColor.needsUpdate = true;
 }
+// environment mesh (height map from the depth camera, coloured by the camera RGB)
+let envMesh = null, envSig = '';
+function setEnvMesh(m) {
+  if (!m || !m.nx) { if (envMesh) envMesh.visible = false; return; }
+  const sig = `${m.nx}x${m.ny}`;
+  if (sig !== envSig) {
+    if (envMesh) { hud.remove(envMesh); envMesh.geometry.dispose(); }
+    const geo = new THREE.BufferGeometry(), n = m.nx * m.ny, idx = [];
+    geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(n * 3), 3));
+    geo.setAttribute('color', new THREE.BufferAttribute(new Float32Array(n * 3), 3));
+    for (let i = 0; i < m.nx - 1; i++) for (let j = 0; j < m.ny - 1; j++) {
+      const a = i * m.ny + j, b = a + 1, c = a + m.ny, d = c + 1;
+      idx.push(a, c, b, b, c, d);
+    }
+    geo.setIndex(idx);
+    envMesh = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, opacity: 0.55, side: THREE.DoubleSide, depthWrite: false }));
+    envMesh.add(new THREE.LineSegments(new THREE.WireframeGeometry(geo), new THREE.LineBasicMaterial({ color: CYAN, transparent: true, opacity: 0.12 })));
+    envMesh.frustumCulled = false; hud.add(envMesh); envSig = sig;
+  }
+  const pos = envMesh.geometry.attributes.position, col = envMesh.geometry.attributes.color;
+  for (let i = 0; i < m.nx; i++) for (let j = 0; j < m.ny; j++) {
+    const k = i * m.ny + j, z = m.z[k];
+    pos.setXYZ(k, m.x0 + (i + 0.5) * m.cell, m.y0 + (j + 0.5) * m.cell, z == null ? TABLE_Z : z);
+    if (z == null) col.setXYZ(k, 0.08, 0.1, 0.14);
+    else { pc.setHex(m.c[k]); col.setXYZ(k, pc.r, pc.g, pc.b); }
+  }
+  pos.needsUpdate = col.needsUpdate = true;
+  envMesh.children[0].geometry.dispose();
+  envMesh.children[0].geometry = new THREE.WireframeGeometry(envMesh.geometry);
+  envMesh.visible = true;
+}
+
+// grasp target (e.g. the cider): detected by sim/depth.py, shown as a cylinder asset, NOT an obstacle.
+// Close the gripper around it to pick it up in the sim; open to put it down (it drops to the table).
+// Once picked up, the sim owns its pose; the live detection stays visible as a faint ring.
+const CAN_HOME = [0.27, -0.05];   // where the can sits before the depth camera finds it (?can=0 hides it)
+const OBJ = { det: null, pos: params.get('can') === '0' ? null : [CAN_HOME[0], CAN_HOME[1], TABLE_Z], r: CAN.r, h: CAN.h,
+  name: CAN.name, held: false, off: null, owned: false, vz: 0 };
+const objGroup = new THREE.Group(); objGroup.visible = false; hud.add(objGroup);
+const can = makeCan(); objGroup.add(can.group);
+const objRing = arcMesh(1, 0.04, 2 * Math.PI, CYAN, 0.9); objGroup.add(objRing);
+const objLabel = label('TARGET', { size: 0.018, color: '#86efac' }); objGroup.add(objLabel);
+const detRing = arcMesh(1, 0.03, 2 * Math.PI, 0x86efac, 0.35); detRing.visible = false; hud.add(detRing);
+window.__obj = { OBJ, update: (...a) => updateObject(...a) };   // debug hook
+function setTarget(t) {
+  OBJ.det = t || null;
+  detRing.visible = !!t && OBJ.owned;
+  if (t) { detRing.position.set(t.c[0], t.c[1], TABLE_Z + 0.003); detRing.scale.setScalar(t.r + 0.01); }
+  if (!t || OBJ.owned) return;
+  OBJ.pos = [t.c[0], t.c[1], TABLE_Z];   // known can size; only the position comes from depth
+}
+function updateObject(dt, tcpPos, gripNow, engaged) {
+  if (!OBJ.pos) { objGroup.visible = false; return; }
+  const closed = gripNow < 0.5, wasClosed = OBJ.lastGrip !== undefined && OBJ.lastGrip < 0.5;
+  const dxy = Math.hypot(tcpPos[0] - OBJ.pos[0], tcpPos[1] - OBJ.pos[1]);
+  const inZ = tcpPos[2] > OBJ.pos[2] - 0.01 && tcpPos[2] < OBJ.pos[2] + OBJ.h + 0.02;
+  const graspable = !OBJ.held && dxy < OBJ.r + 0.02 && inZ;
+  if (closed && !wasClosed && graspable) {
+    OBJ.held = true; OBJ.owned = true;
+    OBJ.off = [OBJ.pos[0] - tcpPos[0], OBJ.pos[1] - tcpPos[1], OBJ.pos[2] - tcpPos[2]];
+    pulse('right', 1.0, 90);
+  } else if (OBJ.held && !closed) {
+    OBJ.held = false; OBJ.vz = 0; pulse('right', 0.4, 40);
+  }
+  if (OBJ.held) {
+    OBJ.pos = OBJ.off.map((v, i) => tcpPos[i] + v);
+    if (OBJ.pos[2] < TABLE_Z) OBJ.pos[2] = TABLE_Z;
+  } else if (OBJ.pos[2] > TABLE_Z) {   // released: fall to the table
+    OBJ.vz -= 9.8 * dt; OBJ.pos[2] = Math.max(TABLE_Z, OBJ.pos[2] + OBJ.vz * dt);
+  }
+  OBJ.lastGrip = gripNow;
+  objGroup.visible = true;
+  objGroup.position.set(OBJ.pos[0], OBJ.pos[1], OBJ.pos[2]);
+  objRing.scale.setScalar(OBJ.r + 0.012); objRing.position.z = 0.003;
+  const ringCol = OBJ.held ? CYAN : graspable ? GREEN : 0x86efac;
+  objRing.material.color.setHex(ringCol); objRing.material.opacity = graspable || OBJ.held ? 0.95 : 0.5;
+  can.highlight(graspable && !OBJ.held);
+  objLabel.position.set(0, 0, OBJ.h + 0.035);
+  const nm = (OBJ.name || 'object').toUpperCase();
+  objLabel.userData.set(OBJ.held ? `HOLDING ${nm}` : graspable ? `${nm} · close grip` : `TARGET ${nm}`, OBJ.held ? '#7dd3fc' : '#86efac');
+}
+
 let obsSig = '';
 async function pollObstacles() {
   try {
@@ -250,6 +333,7 @@ async function pollObstacles() {
       const sig = JSON.stringify(list);
       if (Array.isArray(list) && sig !== obsSig) { obsSig = sig; obstacles = list; buildObstacles(); }
       setDepth(j.points);
+      setEnvMesh(j.points && j.points.mesh); setTarget(j.points && j.points.target);
     }
   } catch (e) { /* keep the last good data */ }
 }
@@ -525,6 +609,7 @@ function update(dt) {
     trailGeo.setDrawRange(0, trailLen); trailGeo.attributes.position.needsUpdate = true;
   }
 
+  updateObject(dt, tp.pos, grip, engaged);
   updateProximity(q, engaged);
 
   // beacons
